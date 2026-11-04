@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<title>Heart Radio</title>
+<style>
+  html, body { height:100%; margin:0; background:#d71965; }
+  body { display:flex; align-items:center; justify-content:center; }
+  img { width:32vw; height:auto; }
+  #status { position:absolute; top:70%; color:white; font:24px sans-serif; }
+</style>
+</head>
+<body>
+<img src="logo.png" alt="Heart">
+<p id="status" role="status"></p>
+<audio id="radio"></audio>
+<script>
+  const radio = document.getElementById('radio');
+  const status = document.getElementById('status');
+  const stream = 'https://media-ice.musicradio.com/HeartUKMP3';
+  // Older Samsung TVs use their native media pipeline for live MP3 playback.
+  const native = /Tizen [45]\./i.test(navigator.userAgent) && window.webapis && webapis.avplay;
+  let session = 0;
+  let retryTimer;
+  let exiting = false;
+
+  function stop() {
+    ++session;
+    clearTimeout(retryTimer);
+    if (native) {
+      try { native.stop(); } catch (e) {}
+      try { native.close(); } catch (e) {}
+      return;
+    }
+    radio.pause();
+    radio.removeAttribute('src');
+    radio.load();
+  }
+
+  function retry() {
+    if (document.hidden || exiting || (!native && !radio.hasAttribute('src'))) return;
+    status.textContent = 'Reconnecting to Heart…';
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(start, 5000);
+  }
+
+  function start() {
+    if (document.hidden || exiting) return;
+    clearTimeout(retryTimer);
+    if (native) {
+      stop();
+      const current = session;
+      function failed() { if (current === session) retry(); }
+      try {
+        native.open(stream);
+        native.setListener({onerror: failed, onstreamcompleted: failed});
+        native.prepareAsync(function () {
+          if (current !== session) return;
+          try { native.play(); status.textContent = ''; } catch (e) { failed(); }
+        }, failed);
+      } catch (e) { failed(); }
+      return;
+    }
+    radio.src = stream;
+    radio.play().catch(function (error) {
+      if (error.name === 'NotAllowedError') status.textContent = 'Press OK to play Heart';
+      else if (error.name !== 'AbortError') retry();
+    });
+  }
+
+  radio.onplaying = function () { clearTimeout(retryTimer); status.textContent = ''; };
+  radio.onerror = radio.onended = retry;
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
+  document.addEventListener('keydown', function (event) {
+    if (event.keyCode === 13 && !native && radio.paused) start();
+    if (event.keyCode === 10009 || event.keyCode === 27) {
+      event.preventDefault();
+      exiting = true;
+      stop();
+      tizen.application.getCurrentApplication().exit();
+    }
+  });
+  start();
+</script>
+</body>
+</html>

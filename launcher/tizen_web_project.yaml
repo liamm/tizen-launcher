@@ -32,10 +32,12 @@ files:
   - settings-apps.js
   - fonts/FiraSans-Bold-wordmark.ttf
   - fonts/OFL.txt
+  - logos/heart.png
   - logos/disney.png
   - logos/iplayer.png
   - logos/netflix.png
   - logos/prime.png
+  - logos/switch.svg
   - logos/ps5.png
   - logos/samsung.svg
   - logos/youtube.png

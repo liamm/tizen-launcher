@@ -3,6 +3,7 @@
         id="http://example.com/DockHome" version="1.0.0" viewmodes="maximized">
   <tizen:application id="DockHome01.Launcher" package="DockHome01" required_version="5.0"/>
   <tizen:privilege name="http://tizen.org/privilege/filesystem.read"/>
+  <tizen:privilege name="http://tizen.org/privilege/filesystem.write"/>
   <content src="index.html"/>
   <feature name="http://tizen.org/feature/screen.size.all"/>
   <icon src="icon.png"/>

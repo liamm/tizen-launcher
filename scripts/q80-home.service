@@ -1,0 +1,12 @@
+[Unit]
+Description=Dock Home button and startup on the 49-inch Q80
+
+[Service]
+Type=simple
+UMask=0077
+ExecStart=/bin/bash -c 'exec /bin/bash -c "$$(cat /opt/usr/home/owner/.config/systemd/user/dock-q80-listener.sh)" dock-home /run/user/5001/dock-home-q80 --boot'
+Restart=on-failure
+RestartSec=8
+
+[Install]
+WantedBy=delayed.target

@@ -12,7 +12,7 @@
     --accent: #3869ff;
     --fg: #ffffff;
     --muted: rgba(255,255,255,.55);
-    --tile-w: 196px;
+    --tile-w: 180px;
     --tile-h: 118px;
     --gap: 24px;
     --radius: 22px;
@@ -20,25 +20,28 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 1920px; height: 1080px; overflow: hidden; }
   body {
-
+    background-color: var(--bg0);
     color: var(--fg);
     font-family: "SamsungOne", "SamsungOneUI", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     cursor: none;
   }
 
-  #backdrop { position: fixed; inset: 0; pointer-events: none;
-    background: radial-gradient(ellipse at 12% 12%, color-mix(in srgb, var(--accent) 36%, var(--bg0)), var(--bg0) 75%); }
+  #backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; opacity: .36;
+    background: radial-gradient(ellipse at 12% 12%, var(--accent), var(--bg0) 75%); }
   header {
     position: absolute; left: 96px; right: 96px; top: 72px;
     display: flex; justify-content: space-between; align-items: flex-start;
   }
+  #greeting { font-size: 28px; color: var(--muted); margin-bottom: 8px; }
   #time { font-size: 92px; font-weight: 300; letter-spacing: -2px; line-height: 1; }
   #date { font-size: 28px; color: var(--muted); margin-top: 10px; font-weight: 400; }
 
-  #shortcuts { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
+  #shortcuts { display: flex; justify-content: flex-end; align-items: center; }
+  .shortcut + .shortcut { margin-left: 14px; }
   .shortcut { width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2);
-    color: white; background: rgba(255,255,255,.09); display: grid; place-items: center; }
-  .shortcut svg { width: 29px; height: 29px; fill: none; stroke: currentColor; stroke-width: 1.8;
+    color: white; background: rgba(255,255,255,.09); position: relative; padding: 0; }
+  .shortcut svg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    display: block; width: 29px; height: 29px; fill: none; stroke: currentColor; stroke-width: 1.8;
     stroke-linecap: round; stroke-linejoin: round; }
   .shortcut:focus { outline: 3px solid white; outline-offset: 3px; background: var(--accent); }
   main {
@@ -46,10 +49,10 @@
   }
   #dock {
     display: flex; justify-content: center; align-items: center;
-    gap: var(--gap);
     padding: 40px 0;
   }
   .tile-slot { position: relative; flex: 0 0 auto; }
+  .tile-slot + .tile-slot { margin-left: var(--gap); }
   .tile-slot.running::after {
     content: ""; position: absolute; left: 50%; top: calc(100% + 23px);
     width: 8px; height: 8px; transform: translateX(-50%); border-radius: 50%;
@@ -95,15 +98,17 @@
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   /* ---- brand tiles ---- */
-  .t-telly { background: #0b0d14; gap: 12px; }
+  .t-telly { background: #0b0d14; }
   /* samsung-iptv server header mark, scaled from 34px to 64px for Dock. */
   .telly-mark { display: grid; place-items: center; width: 64px; height: 64px;
     border-radius: 50% 10% 10% 10%; background: linear-gradient(145deg, #537fff, #1538c6 66%, #0d2794);
     box-shadow: inset 0 2px 2px #ffffff66, 0 8px 23px #0004; }
   .telly-mark::before { content: ""; border-left: 21px solid white;
     border-top: 13px solid transparent; border-bottom: 13px solid transparent; margin-left: 4px; }
-  .telly-word { color: #fff; font: 700 36px "Fira Sans", sans-serif; letter-spacing: .04em; }
+  .telly-word { margin-left: 12px; color: #fff; font: 700 36px "Fira Sans", sans-serif; letter-spacing: .04em; }
 
+  .t-heart { background: #d71965; }
+  .t-heart img { width: 76%; height: auto; }
   .t-iplayer { background-color: #000; }
   .t-netflix { background-color: #121212; }
   .t-youtube { background-color: #ffffff; }
@@ -112,9 +117,11 @@
   .t-disney .app-art { filter: brightness(0) invert(1); }
   .app-art { height: 100%; max-width: 100%; object-fit: contain; }
   .t-iplayer .app-art, .t-netflix .app-art, .t-disney .app-art { width: 80%; height: 78%; }
-  .t-tvplus { flex-direction: column; gap: 5px; background: #1428a0; color: #fff; }
+  .t-tvplus { flex-direction: column; background: #1428a0; color: #fff; }
   .t-tvplus img { width: 142px; height: auto; filter: brightness(0) invert(1); }
-  .t-tvplus span { color: #fff; font-size: 28px; font-weight: 700; line-height: 1; }
+  .t-tvplus span { margin-top: 5px; color: #fff; font-size: 28px; font-weight: 700; line-height: 1; }
+  .t-switch { background: #e60012; }
+  .t-switch img { width: 72px; height: 72px; }
   .t-ps5 { background: #111219; flex-direction: column; }
   .ps5-logo { width: 116px; height: auto; filter: brightness(0) invert(1); }
   .ps-sym { width: 100px; height: 16px; margin-top: 8px; fill: none; stroke-width: 2; stroke-linejoin: round; }
@@ -139,11 +146,12 @@
   <div id="backdrop"></div>
   <header>
     <div>
+      <div id="greeting"></div>
       <div id="time">--:--</div>
       <div id="date"></div>
     </div>
     <nav id="shortcuts" aria-label="Shortcuts">
-      <button class="shortcut" aria-label="Samsung Smart Hub">
+      <button class="shortcut" aria-label="Samsung Smart Hub" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg>
       </button>
       <button class="shortcut" aria-label="Settings">
@@ -183,9 +191,15 @@
   // ---- the dock ----------------------------------------------------------
   // kind 'app'  → tizen.application.launch(target)
   // kind 'hdmi' → tizen.tvwindow.setSource({type:'HDMI', number:target})
+  var isQ80 = false;
+  try {
+    isQ80 = tizen.systeminfo.getCapability('http://tizen.org/system/model_name') === 'QE49Q80TATXXU';
+  } catch (e) {}
   var TILES = [
     { key: 'telly', accent: '#3869ff',   label: 'telly',       kind: 'app',  target: 'XtrmIPTV01.XtreamIPTV',
       html: '<span class="telly-mark" aria-hidden="true"></span><div class="telly-word">telly</div>', cls: 't-telly' },
+    isQ80 ? { key: 'switch', accent: '#e60012', label: 'Nintendo Switch', kind: 'hdmi', target: 4,
+      html: '<img src="logos/switch.svg" alt="">', cls: 't-switch' } :
     { key: 'ps5', accent: '#71829c',     label: 'PS5',         kind: 'hdmi', target: 3,
       html: '<img class="ps5-logo" src="logos/ps5.png" alt=""><svg class="ps-sym" viewBox="0 0 100 16" aria-hidden="true">' +
             '<path d="M8 1.5 15 14.5H1Z" stroke="#3cbf8a"/><circle cx="36" cy="8" r="6.5" stroke="#f26a6a"/>' +
@@ -200,8 +214,10 @@
       html: '<img class="app-art" src="logos/prime.png" alt="">', cls: 't-prime' },
     { key: 'disney', accent: '#00adb2',  label: 'Disney+',     kind: 'app',  target: 'MCmYXNxgcu.DisneyPlus',
       html: '<img class="app-art" src="logos/disney.png" alt="">', cls: 't-disney' },
-    { key: 'tvplus', accent: '#1428a0', label: 'Samsung TV Plus', kind: 'app', target: 'HEPsqFNie0.tvplusstandalone',
-      html: '<img src="logos/samsung.svg" alt=""><span>tv+</span>', cls: 't-tvplus' }
+    { key: 'tvplus', accent: '#1428a0', label: 'Samsung TV Plus', kind: 'app', target: isQ80 ? 'org.tizen.tv-viewer' : 'HEPsqFNie0.tvplusstandalone',
+      html: '<img src="logos/samsung.svg" alt=""><span>tv+</span>', cls: 't-tvplus' },
+    { key: 'heart', accent: '#d71965', label: 'Heart Radio', kind: 'app', target: 'HeartRadio.Play',
+      html: '<img src="logos/heart.png" alt="">', cls: 't-heart' }
   ];
 
   var dock = document.getElementById('dock');
@@ -220,9 +236,11 @@
   ];
   var buttons = Array.from(document.querySelectorAll('.shortcut'));
   var activeShortcut = -1;
+  var toolbarReturn = buttons[1];
 
   function updateFocus(item, shortcutIndex) {
     activeShortcut = shortcutIndex;
+    if (shortcutIndex !== 0) buttons[0].hidden = true;
     document.body.style.setProperty('--accent', item.accent);
   }
 
@@ -265,12 +283,20 @@
   var closing = new Set();
   var result = document.getElementById('close-result');
 
-  async function appRequest(id, method) {
-    var url = 'http://127.0.0.1:8001/api/v2/applications/' + encodeURIComponent(id);
-    var response = await fetch(url, {method: method, cache: 'no-store', signal: AbortSignal.timeout(4000)});
-    if (method === 'GET' && response.status === 404) return null;
-    if (!response.ok) throw Error('TV returned ' + response.status);
-    return response.json();
+  async function appRequest(app, method) {
+    var base = 'http://127.0.0.1:8001/api/v2/applications/';
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 4000);
+    try {
+      var options = {method: method, cache: 'no-store', signal: controller.signal};
+      var response = await fetch(base + encodeURIComponent(app.id), options);
+      if (response.status === 404 && app.target !== app.id) {
+        response = await fetch(base + encodeURIComponent(app.target), options);
+      }
+      if (method === 'GET' && response.status === 404) return null;
+      if (!response.ok) throw Error('TV returned ' + response.status);
+      return await response.json();
+    } finally { clearTimeout(timer); }
   }
 
   var dotVersions = new Map();
@@ -278,23 +304,26 @@
     var index = TILES.findIndex(function (tile) { return tile.kind === 'app' && tile.target === app.target; });
     var version = (dotVersions.get(app.id) || 0) + 1;
     dotVersions.set(app.id, version);
-    var running = false;
-    try {
-      var state = await appRequest(app.id, 'GET');
-      running = !!state && state.running === true;
-      return running ? app : null;
-    } finally {
-      if (index >= 0 && dotVersions.get(app.id) === version) {
-        els[index].parentElement.classList.toggle('running', running);
-        els[index].setAttribute('aria-label', TILES[index].label + (running ? ', running' : ''));
-      }
+    var state = await appRequest(app, 'GET');
+    var running = !!state && state.running === true;
+    if (index >= 0 && dotVersions.get(app.id) === version) {
+      els[index].parentElement.classList.toggle('running', running);
+      els[index].setAttribute('aria-label', TILES[index].label + (running ? ', running' : ''));
     }
+    return running ? app : null;
+  }
+
+  function checkApps(apps) {
+    return Promise.all(apps.map(function (app) {
+      return readRunningApp(app).then(function (value) { return {value: value}; },
+        function () { return {failed: true}; });
+    }));
   }
 
   function refreshDots() {
     if (!document.hidden) {
       var apps = MANAGEABLE_APPS.filter(function (app) { return TILES.some(function (tile) { return tile.target === app.target; }); });
-      Promise.allSettled(apps.map(readRunningApp));
+      checkApps(apps);
     }
   }
   function offerClose(tile, app) {
@@ -315,9 +344,9 @@
     closing.add(app.id);
     result.textContent = 'Closing ' + app.name + '…';
     try {
-      if (await appRequest(app.id, 'DELETE') !== true) throw Error('TV declined the request');
+      if (await appRequest(app, 'DELETE') !== true) throw Error('TV declined the request');
       for (var i = 0; i < 5; i++) {
-        var state = await appRequest(app.id, 'GET');
+        var state = await appRequest(app, 'GET');
         if (state && state.running === false) {
           result.textContent = app.name + ' closed';
           return;
@@ -352,10 +381,10 @@
         }
       }, function () {});
     } catch (e) {}
-    list.replaceChildren();
+    list.textContent = '';
     list.scrollTop = 0;
     status.textContent = 'Checking running apps…';
-    var checks = await Promise.allSettled(MANAGEABLE_APPS.map(readRunningApp));
+    var checks = await checkApps(MANAGEABLE_APPS);
     if (version !== request || !settings.open) return;
     var apps = checks.filter(function (check) { return check.value; })
       .map(function (check) { return check.value; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -370,7 +399,7 @@
       list.appendChild(item);
     });
     status.textContent = apps.length ? apps.length + (apps.length === 1 ? ' running user app' : ' running user apps') : 'No running user apps found.';
-    if (checks.some(function (check) { return check.status === 'rejected'; })) status.textContent += ' Some apps could not be checked.';
+    if (checks.some(function (check) { return check.failed; })) status.textContent += ' Some apps could not be checked.';
   }
   refresh.onclick = loadRunningApps;
   closeSettings.onclick = function () { settings.close(); };
@@ -385,12 +414,12 @@
   }
 
   // Use the native source object: this firmware rejects a plain {type, number}.
-  function hdmiSource() {
+  function hdmiSource(number) {
     return new Promise(function (resolve, reject) {
       tizen.systeminfo.getPropertyValue('VIDEOSOURCE', function (sources) {
-        var source = sources.connected.find(function (s) { return s.type === 'HDMI' && s.number === 3; });
+        var source = sources.connected.find(function (s) { return s.type === 'HDMI' && s.number === number; });
         if (source) resolve(source);
-        else reject(Error('HDMI 3 is disconnected'));
+        else reject(Error('HDMI ' + number + ' is disconnected'));
       }, reject);
     });
   }
@@ -398,21 +427,94 @@
     return new Promise(function (resolve, reject) { tizen.tvwindow.setSource(source, resolve, reject, 'MAIN'); });
   }
 
-  function exitSelf() {
-    try { tizen.application.getCurrentApplication().exit(); } catch (e) {}
+  var hdmiSession = null;
+  async function showHDMI(tile) {
+    var session = {};
+    hdmiSession = session;
+    clearTimeout(idleTimer);
+    try {
+      var source = await hdmiSource(tile.target);
+      if (hdmiSession !== session) return;
+      await selectHDMI(source);
+      if (hdmiSession !== session) return;
+      await new Promise(function (resolve, reject) {
+        tizen.tvwindow.show(resolve, reject, ['0px', '0px', '100%', '100%'], 'MAIN', 'FRONT');
+      });
+      if (hdmiSession !== session) {
+        if (!hdmiSession) hideHDMIWindow();
+        return;
+      }
+      // Return to the tiles if the selected input disconnects.
+      async function checkSignal() {
+        try {
+          await hdmiSource(tile.target);
+        } catch (e) {
+          if (hdmiSession !== session) return;
+          hideHDMI();
+          toast(tile.label + ' signal lost on HDMI ' + tile.target);
+          return;
+        }
+        if (hdmiSession === session) session.timer = setTimeout(checkSignal, 1500);
+      }
+      session.timer = setTimeout(checkSignal, 1500);
+    } catch (e) {
+      if (hdmiSession !== session) return;
+      hideHDMI();
+      toast('Could not show HDMI ' + tile.target + ': ' + (e.message || e));
+    }
   }
 
-  function open(t) {
-    if (busy) return;
+  function hideHDMIWindow() {
+    // The Q80 rejects hide() synchronously unless it receives a success callback.
+    try {
+      tizen.tvwindow.hide(function () {}, function (e) { toast('Could not close HDMI: ' + e.message); }, 'MAIN');
+    } catch (e) { toast('Could not close HDMI: ' + e.message); }
+  }
+
+  function hideHDMI() {
+    if (!hdmiSession) return;
+    clearTimeout(hdmiSession.timer);
+    hdmiSession = null;
+    hideHDMIWindow();
+    if (!document.hidden) els[idx].focus();
+    resetIdle();
+  }
+
+  function recordQ80Launch(tile) {
+    var app = tile.kind === 'app' && MANAGEABLE_APPS.find(function (a) { return a.target === tile.target; });
+    var request = Date.now() + ' ' + (app ? app.target + ' ' + app.id : 'clear clear') + '\n';
+    return new Promise(function (resolve, reject) {
+      tizen.filesystem.resolve('wgt-private', function (dir) {
+        try {
+          var file;
+          try { file = dir.resolve('q80-app-request'); }
+          catch (e) {
+            if (e.name !== 'NotFoundError') throw e;
+            file = dir.createFile('q80-app-request');
+          }
+          file.openStream('w', function (stream) {
+            try { stream.write(request); stream.close(); resolve(); }
+            catch (e) { reject(e); }
+          }, reject);
+        } catch (e) { reject(e); }
+      }, reject, 'rw');
+    });
+  }
+
+  async function open(t) {
+    if (busy || hdmiSession) return;
     busy = true;
     setTimeout(function () { busy = false; }, 1500);
 
+    if (isQ80) {
+      try { await recordQ80Launch(t); }
+      catch (e) {
+        if (t.key === 'iplayer') { toast('Could not start iPlayer: ' + e.message); return; }
+      }
+      if (t.key === 'iplayer') return;
+    }
     if (t.kind === 'hdmi') {
-      try {
-        hdmiSource().then(selectHDMI).then(exitSelf, function (e) {
-          toast('Could not open HDMI 3: ' + (e.message || e));
-        });
-      } catch (e) { toast('HDMI switch not available: ' + e); }
+      showHDMI(t);
       return;
     }
 
@@ -428,7 +530,7 @@
 
   function resetIdle() {
     clearTimeout(idleTimer);
-    if (!document.hidden && !gallery.open && document.hasFocus()) {
+    if (!hdmiSession && !document.hidden && !gallery.open && document.hasFocus()) {
       idleTimer = setTimeout(startGallery, 60000);
     }
   }
@@ -479,7 +581,7 @@
   }
 
   function startGallery() {
-    if (gallery.open || document.hidden || !document.hasFocus() || busy) { resetIdle(); return; }
+    if (gallery.open || hdmiSession || document.hidden || !document.hasFocus() || busy) { resetIdle(); return; }
     clearTimeout(idleTimer);
     returnFocus = document.activeElement;
     gallery.showModal();
@@ -496,6 +598,11 @@
   }
 
   document.addEventListener('keydown', function (ev) {
+    if (hdmiSession) {
+      ev.stopImmediatePropagation();
+      if (ev.keyCode === 10009 || ev.keyCode === 27) { ev.preventDefault(); hideHDMI(); }
+      return;
+    }
     if (heldArrow && (!ev.repeat || ev.keyCode !== heldArrow)) heldArrow = null;
     if (gallery.open || heldArrow === ev.keyCode) {
       ev.preventDefault();
@@ -512,10 +619,10 @@
   document.addEventListener('pointermove', resetIdle);
   document.addEventListener('pointerdown', resetIdle);
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) leaveGallery();
+    if (document.hidden) { hideHDMI(); leaveGallery(); }
     resetIdle();
   });
-  window.addEventListener('blur', function () { clearTimeout(idleTimer); });
+  window.addEventListener('blur', function () { hideHDMI(); clearTimeout(idleTimer); });
   window.addEventListener('focus', resetIdle);
   resetIdle();
 
@@ -554,12 +661,22 @@
       return;
     }
     if (k === 37 || k === 39) {
-      moveAcross(activeShortcut < 0 ? els : buttons, focused, k);
-    } else if (k === 38 && activeShortcut < 0) buttons[0].focus();
-    else if (k === 40 && activeShortcut < 0) {
+      moveAcross(activeShortcut < 0 ? els : (buttons[0].hidden ? buttons.slice(1) : buttons), focused, k);
+    } else if (k === 38) {
+      if (!ev.repeat && activeShortcut < 0) buttons[1].focus();
+      else if (!ev.repeat && activeShortcut > 0) {
+        toolbarReturn = focused;
+        buttons[0].hidden = false;
+        buttons[0].focus();
+      }
+    } else if (activeShortcut === 0 && (k === 40 || k === 10009 || k === 27)) {
+      toolbarReturn.focus();
+    } else if (k === 40 && activeShortcut < 0) {
       if (!ev.repeat) {
         if (TILES[idx].kind === 'hdmi') {
-          hdmiSource().then(selectHDMI).catch(function (e) { toast('Could not wake PS5: ' + (e.message || e)); });
+          if (TILES[idx].key === 'ps5') {
+            hdmiSource(TILES[idx].target).then(selectHDMI).catch(function (e) { toast('Could not wake PS5: ' + (e.message || e)); });
+          }
         } else {
           var app = MANAGEABLE_APPS.find(function (entry) { return entry.target === TILES[idx].target; });
           if (app && focused.parentElement.classList.contains('running') && !closing.has(app.id)) offerClose(focused, app);
@@ -577,6 +694,7 @@
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function tick() {
     var d = new Date(), h = d.getHours();
+    document.getElementById('greeting').textContent = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
     document.getElementById('time').textContent = two(h) + ':' + two(d.getMinutes());
     document.getElementById('date').textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
   }
@@ -586,6 +704,7 @@
   window.addEventListener('focus', tick);
 
   document.addEventListener('visibilitychange', refreshDots);
+  window.addEventListener('focus', refreshDots);
   refreshDots();
   els[idx].focus();
 })();

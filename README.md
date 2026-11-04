@@ -1,7 +1,7 @@
 # Dock: an Apple TV style home screen for a Samsung Tizen TV
 
 Dock is a Tizen web app that shows one row of large tiles: telly, BBC iPlayer, Netflix,
-YouTube, Prime Video, Disney+, the PS5 on HDMI 3, and Samsung TV Plus. Samsung's Apps screen is in the top toolbar. Left and
+YouTube, Prime Video, Disney+, the model-specific console input, and Samsung TV Plus. Samsung's Apps screen is in the top toolbar. Left and
 Right pick a tile, OK opens it. The app is installed and working on the 55" QE55QEF1AUXXU at
 10.0.100.105.
 
@@ -17,12 +17,13 @@ by reading the live Home settings on 4 November 2026. Pressing the physical Home
 
 What was verified on the TV, over the Chrome remote debugger:
 
-- All eight tiles share one row, with PS5 immediately after telly. Up opens the toolbar with Smart Hub, Settings, All apps, and Art Mode.
+- All nine tiles share one row, with the console immediately after telly. Up opens the toolbar at Settings, alongside All apps and Art Mode. Press Up again from any toolbar icon to reveal Samsung Smart Hub. Down or Back returns to the previous toolbar icon.
 - Left and Right move focus across the tiles and wrap around.
 - OK on the Netflix tile starts Netflix within 2 seconds (the TV's REST API reported it
   running and visible).
 - Relaunching Dock afterwards resumes the same page with its focus intact. The physical Home test is recorded below.
-- On the PS5 tile, Down selects HDMI 3 to request a wake through HDMI Device Link. OK opens HDMI 3 full-screen.
+- On the QE49Q80TATXXU, the second tile shows Nintendo Switch and OK shows HDMI 4 full-screen inside Dock. Back returns to the tiles. The idle screensaver pauses while the Switch is on screen. The [Switch symbol](https://github.com/simple-icons/simple-icons/blob/11.15.0/icons/nintendoswitch.svg) is bundled with Dock.
+- On the 55-inch TV’s PS5 tile, Down selects HDMI 3 to request a wake through HDMI Device Link. OK shows HDMI 3 full-screen inside Dock. Back returns to the tiles.
 
 The screenshots in `screenshots/` were captured from the TV.
 
@@ -48,9 +49,10 @@ The BBC iPlayer, Netflix and Disney+ tiles use the selected Wikimedia wordmarks:
 
 | Path | What it is |
 |---|---|
+| `heart/` | Heart Radio. Opens the Heart UK live stream on a pink screen with the [station wordmark](https://www.heart.co.uk/assets_v4r/dist/combined/img/logos/network.png). Back stops playback and exits. |
 | `launcher/` | The Dock web app: `config.xml`, `index.html`, `icon.png`. App id `DockHome01.Launcher`. |
 | `keyapp/` | A 20 KB trampoline, app id `DockHomeKy.Go`. It launches Dock and exits. Only useful once the Home button points at it. |
-| `scripts/install.sh` | Builds, signs, installs and launches both apps. Saves the installed-app list first. |
+| `scripts/install.sh` | Builds, signs, installs the three apps and launches Dock. Saves the installed-app list first. |
 | `scripts/debloat.sh` | Tries to kill Samsung's advertising and assistant services. Currently a no-op on this TV; see below. |
 | `scripts/restore.sh` | Uninstalls both apps and, if `backup/vconf.txt` exists, writes those values back. |
 | `scripts/set-home.sh` | Experimental. Points the Home button at the key app and power-on at Dock. Refuses to run without a backup. |
@@ -74,7 +76,7 @@ Run the install script with the TV's IP address:
 scripts/install.sh 10.0.100.105
 ```
 
-The script saves the TV's app list to `backup/`, builds and signs both apps with the active
+The script saves the TV's app list to `backup/`, builds and signs all three apps with the active
 profile, installs them, and launches Dock. Rerun it after editing `launcher/index.html`.
 
 To launch Dock by hand:
@@ -89,8 +91,7 @@ The tiles live in the `TILES` array near the top of the script in `launcher/inde
 Each entry has a `kind`:
 
 - `app`: `target` is a Tizen app id, opened with `tizen.application.launch`.
-- `hdmi`: `target` is an HDMI number, selected with `tizen.tvwindow.setSource`; Dock exits
-  afterwards so the picture shows.
+- `hdmi`: `target` is the HDMI input Dock selects and displays full-screen.
 
 The app ids on this TV, taken from `tizen.application.getAppsInfo()`:
 
@@ -137,6 +138,16 @@ requesting a temporary systemd stop. A separate app-manager request to terminate
 discovery timed out. No sustained RAM saving was established and no startup job was
 installed. The [source article](https://smakosh.com/blog/replacing-samsung-tv-home-screen-with-ai)
 describes stopping processes again after power-on.
+
+## Home on the 49-inch Q80
+
+On the QE49Q80TATXXU at `10.0.100.222`, a short press of Home on the paired Smart Control opens Dock. Samsung can briefly show its bottom menu first. A listener running on the TV watches for release of the Home key, ignores long presses and asks the TV to bring Dock forward. The original Smart Hub assignment stays in place. We verified the physical button from Heart Radio.
+
+Dock starts automatically on a cold boot of this Q80. The TV’s own user service manager launches Dock once after the TV services are ready and starts the Home listener. A TV-side watcher also opens Dock when the panel returns from ordinary standby. We verified both a cold restart and a short Power off/on from Heart Radio, as well as a physical Home press. The Mac can be off.
+
+The Q80’s TV Plus tile opens the native TV viewer. Its iPlayer tile asks Samsung’s web app service to launch store ID `3201601007670` in the HbbTV host. The TV-side helper follows apps opened from Dock and brings Dock forward when an app exits to Samsung’s interface. Back → Exit in YouTube was verified on the physical TV. Intentional launches of TV Plus and Smart Hub clear the pending return.
+
+The installed service is `dock-q80-home.service` in the TV owner’s user service directory, linked from `delayed.target.wants`. For maintenance from this project, run `python3 scripts/q80-home.py status`. Use `enable-boot` to reinstall or `disable-boot` to disable it, then cold-restart the TV to apply the change. The original Smart Hub manifest and routing database are saved locally under `backup/QE49Q80TATXXU/`.
 
 ## Redirect the Home button
 

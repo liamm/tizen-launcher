@@ -70,6 +70,16 @@ const MANAGEABLE_APPS = [
     "name": "telly"
   },
   {
+    "id": "SkyGlance1.SkyGlance",
+    "target": "SkyGlance1.Display",
+    "name": "SkyGlance"
+  },
+  {
+    "id": "HeartRadio.heart",
+    "target": "HeartRadio.Play",
+    "name": "Heart Radio"
+  },
+  {
     "id": "VconfShow1.vconfshow",
     "target": "VconfShow1.Show",
     "name": "vconfshow"

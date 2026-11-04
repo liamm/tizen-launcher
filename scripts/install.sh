@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build, sign and install the Dock launcher and its Home-key trampoline on a Samsung Tizen TV.
+# Build, sign and install the Dock launcher, Heart Radio and the Home-key trampoline on a Samsung Tizen TV.
 #
 #   scripts/install.sh [TV_IP]        default 10.0.100.105 (or export TV_IP)
 #
@@ -29,9 +29,12 @@ echo "== saving the installed-app list to backup/"
 mkdir -p "$ROOT/backup"
 catalog="$ROOT/backup/applist-$(date +%Y%m%d-%H%M%S).txt"
 "$SDB" -s "$TV" shell 0 vd_applist > "$catalog" 2>&1
-python3 "$ROOT/scripts/settings-catalog.py" "$catalog" "$ROOT/launcher/settings-apps.js"
 
-for app in launcher keyapp; do
+for app in heart launcher keyapp; do
+  if [ "$app" = launcher ]; then
+    "$SDB" -s "$TV" shell 0 vd_applist > "$ROOT/backup/applist-current.txt"
+    python3 "$ROOT/scripts/settings-catalog.py" "$ROOT/backup/applist-current.txt" "$ROOT/launcher/settings-apps.js"
+  fi
   echo "== building $app"
   cd "$ROOT/$app"
   rm -rf Debug
