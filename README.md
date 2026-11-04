@@ -1,0 +1,205 @@
+# Dock: an Apple TV style home screen for a Samsung Tizen TV
+
+Dock is a Tizen web app that shows one row of large tiles: telly, BBC iPlayer, Netflix,
+YouTube, Prime Video, Disney+, the PS5 on HDMI 3, and Samsung TV Plus. Samsung's Apps screen is in the top toolbar. Left and
+Right pick a tile, OK opens it. The app is installed and working on the 55" QE55QEF1AUXXU at
+10.0.100.105.
+
+This README covers how to install, remove and extend Dock, and what was learned about the TV
+while building it. It is written for whoever maintains this folder next, including a future
+session of the assistant that built it.
+
+## Status
+
+Dock works as an app. The Home setting now points at Dock’s key app. On this TV the developer
+connection **can** run commands as the SDK user through the package installer. We verified it
+by reading the live Home settings on 4 November 2026. Pressing the physical Home button from Netflix opened Dock after we assigned both the Home setting and the native main operation. See [Redirect the Home button](#redirect-the-home-button).
+
+What was verified on the TV, over the Chrome remote debugger:
+
+- All eight tiles share one row, with PS5 immediately after telly. Up opens the toolbar with Smart Hub, Settings, All apps, and Art Mode.
+- Left and Right move focus across the tiles and wrap around.
+- OK on the Netflix tile starts Netflix within 2 seconds (the TV's REST API reported it
+  running and visible).
+- Relaunching Dock afterwards resumes the same page with its focus intact. The physical Home test is recorded below.
+- On the PS5 tile, Down selects HDMI 3 to request a wake through HDMI Device Link. OK opens HDMI 3 full-screen.
+
+The screenshots in `screenshots/` were captured from the TV.
+
+Running app tiles have a small dot underneath. Down on a running app reveals Close. Up or Back cancels. Dock reads the TV’s running status on launch, on return to Dock, and when refreshing the Settings list.
+
+## Art Mode
+
+Choose the framed landscape icon for Art Mode. The same film starts after 60 idle seconds while Dock is in the foreground, including from Settings. Any arrow returns to the previous selection. The silent 3840×2160 film holds each photograph for ten seconds and dissolves into the next over 1.25 seconds. The last photograph dissolves back into the first. The film is bundled, so Art Mode works offline.
+
+To rebuild the film after changing the photographs in `images/`, run `python3 scripts/build-art-film.py` with FFmpeg installed, then rebuild and install Dock. The script scales and center-crops each photograph to 16:9 without stretching it.
+
+### 4K video playback test
+
+The [12-second sample](samples/namib-4k.mp4) is a silent pan across Vicartb’s [Sossusvlei Dunes Namib photograph](https://commons.wikimedia.org/wiki/File:Sossusvlei_Dunes_Namib.jpg) (CC0). The 5184×3888 original was scaled proportionally and cropped to 3840×2160. FFmpeg encoded H.264 High, level 5.1, 24 fps, with the MP4 index at the front.
+
+Dock streamed it from a temporary HTTP server on the home LAN using Samsung AVPlay. Both runs reported a 3840×2160 track and reached the end without a player error or a second buffering event. From opening the URL, preparation took 1.93 and 1.44 seconds; the first positive playback-time callback arrived at 2.96 and 2.45 seconds. The owner confirmed smooth full-screen playback.
+
+## Tile artwork
+
+The BBC iPlayer, Netflix and Disney+ tiles use the selected Wikimedia wordmarks: [BBC iPlayer (2021)](https://en.wikipedia.org/wiki/File:BBC_iPlayer_logo_%282021%29.svg), [Logonetflix.png](https://commons.wikimedia.org/wiki/File:Logonetflix.png), and [Disney+](https://commons.wikimedia.org/wiki/File:Disney%2B_logo.svg). The two SVGs are bundled as transparent PNGs. [YouTube](https://apps.apple.com/gb/app/id544007664) and [Prime Video](https://apps.apple.com/gb/app/id545519333) use their publishers’ UK App Store artwork. The Samsung TV Plus card uses the [Samsung wordmark](https://commons.wikimedia.org/wiki/File:Samsung_wordmark.svg). The PS5 wordmark comes from [Sony’s trademark page](https://www.playstation.com/en-us/legal/copyright-and-trademark-notice/). Images are bundled locally so opening Dock does not download artwork.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `launcher/` | The Dock web app: `config.xml`, `index.html`, `icon.png`. App id `DockHome01.Launcher`. |
+| `keyapp/` | A 20 KB trampoline, app id `DockHomeKy.Go`. It launches Dock and exits. Only useful once the Home button points at it. |
+| `scripts/install.sh` | Builds, signs, installs and launches both apps. Saves the installed-app list first. |
+| `scripts/debloat.sh` | Tries to kill Samsung's advertising and assistant services. Currently a no-op on this TV; see below. |
+| `scripts/restore.sh` | Uninstalls both apps and, if `backup/vconf.txt` exists, writes those values back. |
+| `scripts/set-home.sh` | Experimental. Points the Home button at the key app and power-on at Dock. Refuses to run without a backup. |
+| `backup/` | Installed-app list from before the first install. |
+| `screenshots/` | `tv-launcher.png` (fresh start) and `tv-launcher-after-netflix.png` (after opening Netflix from the dock and returning). |
+
+## Requirements
+
+- The Tizen tools from the VS Code Tizen extension, found under
+  `~/.tizen-extension-platform/server/sdktools/data/tools` (`tizen-core/tz` and `sdb`).
+  Set `TIZEN_TOOLS` if they live elsewhere.
+- An active security profile whose distributor certificate lists the TV's DUID. On this
+  machine that is the profile `Tv1`. Check with `tz security-profiles list`.
+- Developer mode on the TV, with this machine as the Host PC IP.
+
+## Install
+
+Run the install script with the TV's IP address:
+
+```sh
+scripts/install.sh 10.0.100.105
+```
+
+The script saves the TV's app list to `backup/`, builds and signs both apps with the active
+profile, installs them, and launches Dock. Rerun it after editing `launcher/index.html`.
+
+To launch Dock by hand:
+
+```sh
+sdb -s 10.0.100.105:26101 shell 0 was_execute DockHome01.Launcher
+```
+
+## Change the dock
+
+The tiles live in the `TILES` array near the top of the script in `launcher/index.html`.
+Each entry has a `kind`:
+
+- `app`: `target` is a Tizen app id, opened with `tizen.application.launch`.
+- `hdmi`: `target` is an HDMI number, selected with `tizen.tvwindow.setSource`; Dock exits
+  afterwards so the picture shows.
+
+The app ids on this TV, taken from `tizen.application.getAppsInfo()`:
+
+| Tile | App id |
+|---|---|
+| telly | `XtrmIPTV01.XtreamIPTV` |
+| BBC iPlayer | `DqEoaplKlw.bbchybrid` |
+| Netflix | `org.tizen.netflix-app` |
+| YouTube | `9Ur5IzDKqV.TizenYouTube` |
+| Prime Video | `org.tizen.primevideo` |
+| Samsung TV Plus | `HEPsqFNie0.tvplusstandalone` |
+| Disney+ | `MCmYXNxgcu.DisneyPlus` |
+| All apps | `org.volt.apps` |
+
+Other ids worth knowing: ITVX `OEvCiupaFR.ITVHub`, Channel 4 `OCaxbgg9v6.chfourctv`,
+My5 `EkzyZtmneG.My5`, Apple TV `com.samsung.tv.ariavideo`, Jellyfin `rTn6ClEurC.Jellyfin`,
+Spotify `rJeHak5zRg.Spotify`.
+
+The TV runs Chromium 120, so modern CSS works. Keep the page at 1920x1080 and leave the
+`viewport` meta tag alone.
+
+## Remove
+
+```sh
+scripts/restore.sh 10.0.100.105
+```
+
+The script uninstalls Dock, the key app and the leftover probe app `VconfShow1` if present.
+If `backup/vconf.txt` exists, it also sends those values back to the TV first. Nothing else
+needs restoring: no Samsung app was removed. The Home-only test has its own backup and restore command above.
+
+## Debloat
+
+`scripts/debloat.sh` sends `was_kill` to a list of Samsung ad, analytics and assistant
+services. On this TV the command does nothing to them: `was_kill` only stops web apps, and
+the services in the list are native. The one web app in the list, Samsung Vision AI Companion,
+was not running. The script stays as the place to put a working method, and the list of ids
+is at the top of the file.
+
+A live test through the installer command path found 271,480 kB of available memory
+and negligible recent memory stalls. The running adagent daemon had 7,652 kB RSS.
+Its process belonged to `owner`, and the SDK account received `Access denied` when
+requesting a temporary systemd stop. A separate app-manager request to terminate AI
+discovery timed out. No sustained RAM saving was established and no startup job was
+installed. The [source article](https://smakosh.com/blog/replacing-samsung-tv-home-screen-with-ai)
+describes stopping processes again after power-on.
+
+## Redirect the Home button
+
+On the QE55QEF1AUXXU, firmware build `T-RSLFDEUC-0090-REL-202608061939`, the installer
+executed a read-only probe as `uid=901(sdk)`. Live `vconftool get` results:
+
+    db/appfw/home_appid, value = com.samsung.tv.csfs (String)
+    db/appfw/startup_appid, value = com.samsung.tv.csfs (String)
+
+The working SDB request had this shape (one argument after `shell`, constructed on the
+computer so its shell cannot expand it):
+
+    0 appinstall tpk probe.tpk`echo${IFS}<base64>|base64${IFS}-d|bash`.tpk
+
+Here `<base64>` stands for the encoded read-only commands. Their output was redirected
+to a temporary TCP listener on the computer. SDB printed only `closed` even when the
+commands worked. This is the installer dispatch path documented by
+[Bishop Fox](https://bishopfox.com/blog/samsung-tizen-os-version-through-9-0).
+
+The direct key-app launch took Netflix out of the foreground and left Dock running.
+We then saved the original Home value in `backup/home-key-original.txt`, set only
+`db/appfw/home_appid` to `DockHomeKy.Go`, and verified it by a separate read.
+Pressing Home from Netflix still opened Smart Hub. The TV mirrored the Home value into
+startup on its own. Both values returned to Samsung Home after rollback. To inspect or undo the test from this Mac:
+
+```sh
+python3 scripts/home-key.py status
+python3 scripts/home-key.py restore
+```
+
+Use `python3 scripts/home-key.py apply` to repeat the same Home-only change.
+The helper checks the firmware and the backup before changing Home. The second trial used `apply-native`, which also backs up, sets and verifies the native main
+operation with the built-in `aul_test` tool. The owner pressed Home once from Netflix and saw Dock’s row of tiles. Final readback
+showed the native main operation, Home and startup all pointing at `DockHomeKy.Go`.
+Power-on was not tested. The same restore command handles both trials. A
+[Tizen 9 field report](https://github.com/nthnclrk/CleanFrame/blob/main/docs/agent-tv-setup-guide.md)
+describes a separate native main-operation assignment on another model.
+
+## Device findings
+
+Facts established on the QE55QEF1AUXXU (model `25_RSL_QTV_IR`, Tizen 9.0, Chromium 120) on
+4 November 2026:
+
+- `sdb capability` reports `intershell_support:disabled`, `sdbd_rootperm:disabled`,
+  `rootonoff_support:disabled`, `secure_protocol:enabled`, `cpu_arch:armv7`,
+  `platform_version:9.0`. The interactive shell is disabled.
+- Plain `sdb shell <cmd>` returned no output for `echo`, `id`, `ls /` and `vconftool`.
+  An earlier installer probe also produced no readable output file. The later probe above
+  confirmed command execution with an independent TCP output channel.
+- `sdb pull` refuses every path tried, including `/home/owner/share/tmp/sdk_tools`.
+- `was_kill` affects web apps only. Native services ignore it.
+- Preinstalled apps answer error 132 to uninstall requests.
+- `tz uninstall` needs `-p <package>.<project>` (for example `DockHome01.launcher`), the
+  name the installer prints, not the bare package id.
+- The remote debugger attaches only when `sdb shell 0 debug <appid>` launches the app
+  itself. Kill the app first, then run `debug`; it prints a port to forward. On an app that is
+  already running, the command prints nothing.
+- `Page.captureScreenshot` over that debugger works on this firmware and returns a 1920x1080
+  PNG.
+- The REST API on port 8001 reports `visible:false` for sideloaded apps even while they are
+  on screen, and knows store apps by their numeric id (Netflix is `3201907018807`).
+- A web app launched through REST (`POST /api/v2/applications/<id>`) runs its scripts, so a
+  page that posts results to a listener on this machine is a usable read channel from the
+  TV. That is how the app list and `getSource()` above were obtained.
+- Package ids must be exactly 10 characters; a 9-character id fails to install with
+  `Load archive info fail`.

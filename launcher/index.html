@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, user-scalable=no">
+<title>Dock</title>
+<style>
+  @font-face { font-family: "Fira Sans"; font-style: normal; font-weight: 700;
+    src: url("fonts/FiraSans-Bold-wordmark.ttf") format("truetype"); }
+  :root {
+    --bg0: #0b0d14;
+    --accent: #3869ff;
+    --fg: #ffffff;
+    --muted: rgba(255,255,255,.55);
+    --tile-w: 196px;
+    --tile-h: 118px;
+    --gap: 24px;
+    --radius: 22px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+
+    color: var(--fg);
+    font-family: "SamsungOne", "SamsungOneUI", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    cursor: none;
+  }
+
+  #backdrop { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 12% 12%, color-mix(in srgb, var(--accent) 36%, var(--bg0)), var(--bg0) 75%); }
+  header {
+    position: absolute; left: 96px; right: 96px; top: 72px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  #time { font-size: 92px; font-weight: 300; letter-spacing: -2px; line-height: 1; }
+  #date { font-size: 28px; color: var(--muted); margin-top: 10px; font-weight: 400; }
+
+  #shortcuts { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
+  .shortcut { width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2);
+    color: white; background: rgba(255,255,255,.09); display: grid; place-items: center; }
+  .shortcut svg { width: 29px; height: 29px; fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; }
+  .shortcut:focus { outline: 3px solid white; outline-offset: 3px; background: var(--accent); }
+  main {
+    position: absolute; left: 50%; top: 50%; width: max-content; transform: translate(-50%, -50%);
+  }
+  #dock {
+    display: flex; justify-content: center; align-items: center;
+    gap: var(--gap);
+    padding: 40px 0;
+  }
+  .tile-slot { position: relative; flex: 0 0 auto; }
+  .tile-slot.running::after {
+    content: ""; position: absolute; left: 50%; top: calc(100% + 23px);
+    width: 8px; height: 8px; transform: translateX(-50%); border-radius: 50%;
+    background: rgba(255,255,255,.88); pointer-events: none;
+  }
+  .tile-close { position:absolute; top:calc(100% + 17px); left:50%; transform:translateX(-50%);
+    z-index:3; padding:8px 20px; border:0; border-radius:12px; background:#222835;
+    color:white; font:600 22px "SamsungOne",sans-serif; }
+  .tile-close:focus { outline:3px solid white; }
+  .tile {
+    position: relative;
+    width: var(--tile-w); height: var(--tile-h);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    transform: scale(1);
+    transition: transform .13s ease-out;
+    box-shadow: 0 12px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.06);
+    flex: 0 0 auto;
+  }
+  .tile:focus {
+    outline: none;
+    transform: scale(1.16);
+    box-shadow:
+      0 0 0 5px rgba(255,255,255,.95),
+      0 0 0 10px rgba(255,255,255,.18),
+      0 28px 60px rgba(0,0,0,.6);
+    z-index: 2;
+  }
+  button.tile { border: 0; font: inherit; color: inherit; }
+  .tile::after { /* glossy top highlight */
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,0) 45%);
+    pointer-events: none;
+  }
+
+  #toast {
+    position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%) translateY(20px);
+    background: rgba(20,22,32,.92); color: #fff; padding: 18px 28px; border-radius: 14px;
+    font-size: 26px; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none;
+    box-shadow: 0 10px 40px rgba(0,0,0,.5);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---- brand tiles ---- */
+  .t-telly { background: #0b0d14; gap: 12px; }
+  /* samsung-iptv server header mark, scaled from 34px to 64px for Dock. */
+  .telly-mark { display: grid; place-items: center; width: 64px; height: 64px;
+    border-radius: 50% 10% 10% 10%; background: linear-gradient(145deg, #537fff, #1538c6 66%, #0d2794);
+    box-shadow: inset 0 2px 2px #ffffff66, 0 8px 23px #0004; }
+  .telly-mark::before { content: ""; border-left: 21px solid white;
+    border-top: 13px solid transparent; border-bottom: 13px solid transparent; margin-left: 4px; }
+  .telly-word { color: #fff; font: 700 36px "Fira Sans", sans-serif; letter-spacing: .04em; }
+
+  .t-iplayer { background-color: #000; }
+  .t-netflix { background-color: #121212; }
+  .t-youtube { background-color: #ffffff; }
+  .t-prime { background-color: #0677ff; }
+  .t-disney { background-color: #004b50; }
+  .t-disney .app-art { filter: brightness(0) invert(1); }
+  .app-art { height: 100%; max-width: 100%; object-fit: contain; }
+  .t-iplayer .app-art, .t-netflix .app-art, .t-disney .app-art { width: 80%; height: 78%; }
+  .t-tvplus { flex-direction: column; gap: 5px; background: #1428a0; color: #fff; }
+  .t-tvplus img { width: 142px; height: auto; filter: brightness(0) invert(1); }
+  .t-tvplus span { color: #fff; font-size: 28px; font-weight: 700; line-height: 1; }
+  .t-ps5 { background: #111219; flex-direction: column; }
+  .ps5-logo { width: 116px; height: auto; filter: brightness(0) invert(1); }
+  .ps-sym { width: 100px; height: 16px; margin-top: 8px; fill: none; stroke-width: 2; stroke-linejoin: round; }
+
+
+  #gallery { position:fixed; inset:0; margin:0; padding:0; border:0; outline:0;
+    width:100vw; height:100vh; max-width:none; max-height:none; overflow:hidden; background:#11110f; }
+  #gallery::backdrop { background:#11110f; }
+  #settings { margin: auto; width: 800px; padding: 42px 50px; border-radius: 24px;
+    background: #181d29; color: var(--fg); border: 1px solid #596175; }
+  #settings::backdrop { background: rgba(6,8,15,.82); }
+  #settings h2 { font-size: 46px; margin: 6px 0 12px; }
+  #settings p { color: #b7c0d2; font-size: 24px; }
+  #running-list { margin: 24px 0; height: 440px; overflow-y: auto; list-style: none; }
+  #running-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 8px; border-bottom: 1px solid #373d4b; font-size: 29px; overflow-wrap: anywhere; }
+  #settings button { font: inherit; font-size: 24px; border: 1px solid #8591a8; border-radius: 10px;
+    padding: 8px 16px; color: white; background: #353d4d; margin-right: 12px; }
+  #settings button:focus { outline: 3px solid white; }
+</style>
+</head>
+<body>
+  <div id="backdrop"></div>
+  <header>
+    <div>
+      <div id="time">--:--</div>
+      <div id="date"></div>
+    </div>
+    <nav id="shortcuts" aria-label="Shortcuts">
+      <button class="shortcut" aria-label="Samsung Smart Hub">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg>
+      </button>
+      <button class="shortcut" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3-.5 2.3-2 .9-2.1-.8-2 3.4L5 10.4v2.9l-1.6 1.6 2 3.4 2.1-.8 2 .9.5 2.3h4l.5-2.3 2-.9 2.1.8 2-3.4-1.6-1.6v-2.9l1.6-1.6-2-3.4-2.1.8-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button class="shortcut" aria-label="All apps">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>
+      </button>
+      <button class="shortcut" aria-label="Art Mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 18 5-5 3 3 5-7 6 8"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="dock" role="group" aria-label="Apps"></div>
+  </main>
+
+  <dialog id="settings" aria-labelledby="running-title">
+    <p>Settings</p>
+    <h2 id="running-title">Running apps</h2>
+    <p id="resources"></p>
+    <p id="close-result" role="status"></p>
+    <p id="running-status" role="status"></p>
+    <ul id="running-list"></ul>
+    <button id="refresh">Refresh</button><button id="close-settings">Back</button>
+  </dialog>
+
+  <dialog id="gallery" aria-label="Art Mode"></dialog>
+  <div id="toast"></div>
+
+<script src="settings-apps.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ---- the dock ----------------------------------------------------------
+  // kind 'app'  → tizen.application.launch(target)
+  // kind 'hdmi' → tizen.tvwindow.setSource({type:'HDMI', number:target})
+  var TILES = [
+    { key: 'telly', accent: '#3869ff',   label: 'telly',       kind: 'app',  target: 'XtrmIPTV01.XtreamIPTV',
+      html: '<span class="telly-mark" aria-hidden="true"></span><div class="telly-word">telly</div>', cls: 't-telly' },
+    { key: 'ps5', accent: '#71829c',     label: 'PS5',         kind: 'hdmi', target: 3,
+      html: '<img class="ps5-logo" src="logos/ps5.png" alt=""><svg class="ps-sym" viewBox="0 0 100 16" aria-hidden="true">' +
+            '<path d="M8 1.5 15 14.5H1Z" stroke="#3cbf8a"/><circle cx="36" cy="8" r="6.5" stroke="#f26a6a"/>' +
+            '<path d="m58 2 12 12m0-12L58 14" stroke="#4da3ff"/><rect x="86" y="2" width="12" height="12" stroke="#f6a8d2"/></svg>', cls: 't-ps5' },
+    { key: 'iplayer', accent: '#ff4c96', label: 'BBC iPlayer', kind: 'app',  target: 'DqEoaplKlw.bbchybrid',
+      html: '<img class="app-art" src="logos/iplayer.png" alt="">', cls: 't-iplayer' },
+    { key: 'netflix', accent: '#e50914', label: 'Netflix',     kind: 'app',  target: 'org.tizen.netflix-app',
+      html: '<img class="app-art" src="logos/netflix.png" alt="">', cls: 't-netflix' },
+    { key: 'youtube', accent: '#ff2424', label: 'YouTube',     kind: 'app',  target: '9Ur5IzDKqV.TizenYouTube',
+      html: '<img class="app-art" src="logos/youtube.png" alt="">', cls: 't-youtube' },
+    { key: 'prime', accent: '#19a0ff',   label: 'Prime Video', kind: 'app',  target: 'org.tizen.primevideo',
+      html: '<img class="app-art" src="logos/prime.png" alt="">', cls: 't-prime' },
+    { key: 'disney', accent: '#00adb2',  label: 'Disney+',     kind: 'app',  target: 'MCmYXNxgcu.DisneyPlus',
+      html: '<img class="app-art" src="logos/disney.png" alt="">', cls: 't-disney' },
+    { key: 'tvplus', accent: '#1428a0', label: 'Samsung TV Plus', kind: 'app', target: 'HEPsqFNie0.tvplusstandalone',
+      html: '<img src="logos/samsung.svg" alt=""><span>tv+</span>', cls: 't-tvplus' }
+  ];
+
+  var dock = document.getElementById('dock');
+  var toastEl = document.getElementById('toast');
+  var els = [];
+  var idx = 0;
+  var busy = false;
+
+  try { idx = Math.min(TILES.length - 1, Math.max(0, parseInt(localStorage.getItem('dock_idx') || '0', 10) || 0)); } catch (e) {}
+
+  var shortcuts = [
+    { label: 'Samsung Smart Hub', target: 'com.samsung.tv.csfs', accent: '#4766bb' },
+    { label: 'Settings', accent: '#728396' },
+    { label: 'All apps', target: 'org.volt.apps', accent: '#8c90a2' },
+    { label: 'Art Mode', accent: '#ae916a' }
+  ];
+  var buttons = Array.from(document.querySelectorAll('.shortcut'));
+  var activeShortcut = -1;
+
+  function updateFocus(item, shortcutIndex) {
+    activeShortcut = shortcutIndex;
+    document.body.style.setProperty('--accent', item.accent);
+  }
+
+  TILES.forEach(function (t, i) {
+    var d = document.createElement('button');
+    d.className = 'tile ' + t.cls;
+    d.innerHTML = t.html;
+    d.setAttribute('aria-label', t.label);
+    d.onfocus = function () {
+      idx = i;
+      updateFocus(t, -1);
+      try { localStorage.setItem('dock_idx', String(idx)); } catch (e) {}
+    };
+    d.onmouseenter = function () { d.focus(); };
+    d.onclick = function () { d.focus(); open(t); };
+    var slot = document.createElement('div');
+    slot.className = 'tile-slot';
+    slot.appendChild(d);
+    dock.appendChild(slot);
+    els.push(d);
+  });
+
+  buttons.forEach(function (button, i) {
+    button.onfocus = function () { updateFocus(shortcuts[i], i); };
+    button.onmouseenter = function () { button.focus(); };
+    button.onclick = function () {
+      button.focus();
+      if (shortcuts[i].target) open(shortcuts[i]);
+      else if (shortcuts[i].label === 'Art Mode') startGallery();
+      else { result.textContent = ""; settings.showModal(); refresh.focus(); loadRunningApps(); }
+    };
+  });
+
+  var settings = document.getElementById('settings');
+  var refresh = document.getElementById('refresh');
+  var closeSettings = document.getElementById('close-settings');
+  var list = document.getElementById('running-list');
+  var status = document.getElementById('running-status');
+  var request = 0;
+  var closing = new Set();
+  var result = document.getElementById('close-result');
+
+  async function appRequest(id, method) {
+    var url = 'http://127.0.0.1:8001/api/v2/applications/' + encodeURIComponent(id);
+    var response = await fetch(url, {method: method, cache: 'no-store', signal: AbortSignal.timeout(4000)});
+    if (method === 'GET' && response.status === 404) return null;
+    if (!response.ok) throw Error('TV returned ' + response.status);
+    return response.json();
+  }
+
+  var dotVersions = new Map();
+  async function readRunningApp(app) {
+    var index = TILES.findIndex(function (tile) { return tile.kind === 'app' && tile.target === app.target; });
+    var version = (dotVersions.get(app.id) || 0) + 1;
+    dotVersions.set(app.id, version);
+    var running = false;
+    try {
+      var state = await appRequest(app.id, 'GET');
+      running = !!state && state.running === true;
+      return running ? app : null;
+    } finally {
+      if (index >= 0 && dotVersions.get(app.id) === version) {
+        els[index].parentElement.classList.toggle('running', running);
+        els[index].setAttribute('aria-label', TILES[index].label + (running ? ', running' : ''));
+      }
+    }
+  }
+
+  function refreshDots() {
+    if (!document.hidden) {
+      var apps = MANAGEABLE_APPS.filter(function (app) { return TILES.some(function (tile) { return tile.target === app.target; }); });
+      Promise.allSettled(apps.map(readRunningApp));
+    }
+  }
+  function offerClose(tile, app) {
+    var button = document.createElement('button');
+    button.className = 'tile-close';
+    button.textContent = 'Close';
+    button.setAttribute('aria-label', 'Close ' + app.name);
+    tile.parentElement.appendChild(button);
+    button.onblur = function () { if (!gallery.open) button.remove(); };
+    button.onclick = function () {
+      tile.focus();
+      closeApp(app);
+    };
+    button.focus();
+  }
+  async function closeApp(app) {
+    if (closing.has(app.id)) return;
+    closing.add(app.id);
+    result.textContent = 'Closing ' + app.name + '…';
+    try {
+      if (await appRequest(app.id, 'DELETE') !== true) throw Error('TV declined the request');
+      for (var i = 0; i < 5; i++) {
+        var state = await appRequest(app.id, 'GET');
+        if (state && state.running === false) {
+          result.textContent = app.name + ' closed';
+          return;
+        }
+        await new Promise(function (resolve) { setTimeout(resolve, 400); });
+      }
+      throw Error('TV did not confirm closure');
+    } catch (e) { result.textContent = 'Could not close ' + app.name + ': ' + e.message; }
+    finally {
+      closing.delete(app.id);
+      if (settings.open) { refresh.focus(); loadRunningApps(); }
+      else { toast(result.textContent); refreshDots(); }
+    }
+  }
+
+  async function loadRunningApps() {
+    var version = ++request;
+    var summary = 'TV memory unavailable';
+    try {
+      var total = tizen.systeminfo.getTotalMemory();
+      var available = tizen.systeminfo.getAvailableMemory();
+      if (total > 0 && available >= 0 && available <= total) {
+        summary = 'TV memory: ' + Math.round(available / 1048576) + ' MiB available of ' + Math.round(total / 1048576) + ' MiB';
+      }
+    } catch (e) {}
+    var resources = document.getElementById('resources');
+    resources.textContent = summary + ' · CPU unavailable';
+    try {
+      tizen.systeminfo.getPropertyValue('CPU', function (cpu) {
+        if (version === request && Number.isFinite(cpu.load) && cpu.load >= 0 && cpu.load <= 1) {
+          resources.textContent = summary + ' · CPU ' + Math.round(cpu.load * 100) + '%';
+        }
+      }, function () {});
+    } catch (e) {}
+    list.replaceChildren();
+    list.scrollTop = 0;
+    status.textContent = 'Checking running apps…';
+    var checks = await Promise.allSettled(MANAGEABLE_APPS.map(readRunningApp));
+    if (version !== request || !settings.open) return;
+    var apps = checks.filter(function (check) { return check.value; })
+      .map(function (check) { return check.value; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    apps.forEach(function (app) {
+      var item = document.createElement('li');
+      item.textContent = app.name;
+      var button = document.createElement('button');
+      button.textContent = 'Close';
+      button.setAttribute('aria-label', 'Close ' + app.name);
+      button.onclick = function () { closeApp(app); };
+      item.appendChild(button);
+      list.appendChild(item);
+    });
+    status.textContent = apps.length ? apps.length + (apps.length === 1 ? ' running user app' : ' running user apps') : 'No running user apps found.';
+    if (checks.some(function (check) { return check.status === 'rejected'; })) status.textContent += ' Some apps could not be checked.';
+  }
+  refresh.onclick = loadRunningApps;
+  closeSettings.onclick = function () { settings.close(); };
+  settings.onclose = function () { ++request; buttons[1].focus(); };
+
+  var toastTimer;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 3500);
+  }
+
+  // Use the native source object: this firmware rejects a plain {type, number}.
+  function hdmiSource() {
+    return new Promise(function (resolve, reject) {
+      tizen.systeminfo.getPropertyValue('VIDEOSOURCE', function (sources) {
+        var source = sources.connected.find(function (s) { return s.type === 'HDMI' && s.number === 3; });
+        if (source) resolve(source);
+        else reject(Error('HDMI 3 is disconnected'));
+      }, reject);
+    });
+  }
+  function selectHDMI(source) {
+    return new Promise(function (resolve, reject) { tizen.tvwindow.setSource(source, resolve, reject, 'MAIN'); });
+  }
+
+  function exitSelf() {
+    try { tizen.application.getCurrentApplication().exit(); } catch (e) {}
+  }
+
+  function open(t) {
+    if (busy) return;
+    busy = true;
+    setTimeout(function () { busy = false; }, 1500);
+
+    if (t.kind === 'hdmi') {
+      try {
+        hdmiSource().then(selectHDMI).then(exitSelf, function (e) {
+          toast('Could not open HDMI 3: ' + (e.message || e));
+        });
+      } catch (e) { toast('HDMI switch not available: ' + e); }
+      return;
+    }
+
+    try {
+      tizen.application.launch(t.target,
+        function () {},
+        function (e) { toast('Could not open ' + t.label + ': ' + (e && e.message || e)); });
+    } catch (e) { toast('Could not open ' + t.label + ': ' + e); }
+  }
+
+  var gallery = document.getElementById('gallery');
+  var idleTimer, returnFocus, heldArrow;
+
+  function resetIdle() {
+    clearTimeout(idleTimer);
+    if (!document.hidden && !gallery.open && document.hasFocus()) {
+      idleTimer = setTimeout(startGallery, 60000);
+    }
+  }
+
+  var videoSurface, prepareTimer;
+  function releaseArtVideo() {
+    if (!videoSurface) return;
+    clearTimeout(prepareTimer);
+    var surface = videoSurface;
+    videoSurface = null;
+    try { webapis.avplay.stop(); } catch (e) {}
+    try { webapis.avplay.close(); } catch (e) {}
+    surface.remove();
+  }
+
+  async function playArtFilm() {
+    var surface = document.createElement('object');
+    videoSurface = surface;
+    surface.type = 'application/avplayer';
+    surface.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:2';
+    gallery.appendChild(surface);
+    function finish(message) {
+      if (videoSurface !== surface) return;
+      leaveGallery();
+      toast(message);
+    }
+    try {
+      var file = await new Promise(function (resolve, reject) {
+        tizen.filesystem.resolve('wgt-package/art/nature.mp4', resolve, reject, 'r');
+      });
+      if (videoSurface !== surface) return;
+      var player = webapis.avplay;
+      player.open(file.toURI());
+      player.setListener({onerror: function () { finish('Art Mode playback failed'); },
+        onstreamcompleted: function () {
+          if (videoSurface !== surface) return;
+          releaseArtVideo();
+          playArtFilm();
+        }});
+      player.setDisplayRect(0, 0, 1920, 1080);
+      prepareTimer = setTimeout(function () { finish('Art Mode took too long to start'); }, 15000);
+      player.prepareAsync(function () {
+        if (videoSurface !== surface) return;
+        clearTimeout(prepareTimer);
+        try { player.play(); } catch (e) { finish('Could not play Art Mode'); }
+      }, function () { finish('Could not start Art Mode'); });
+    } catch (e) { finish('Could not open the art film'); }
+  }
+
+  function startGallery() {
+    if (gallery.open || document.hidden || !document.hasFocus() || busy) { resetIdle(); return; }
+    clearTimeout(idleTimer);
+    returnFocus = document.activeElement;
+    gallery.showModal();
+    playArtFilm();
+  }
+
+  function leaveGallery() {
+    if (!gallery.open) return;
+    releaseArtVideo();
+    gallery.close();
+    if (returnFocus && returnFocus.isConnected) returnFocus.focus();
+    else els[idx].focus();
+    resetIdle();
+  }
+
+  document.addEventListener('keydown', function (ev) {
+    if (heldArrow && (!ev.repeat || ev.keyCode !== heldArrow)) heldArrow = null;
+    if (gallery.open || heldArrow === ev.keyCode) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      if (gallery.open && [37,38,39,40,10009,27].includes(ev.keyCode)) {
+        heldArrow = ev.keyCode;
+        leaveGallery();
+      }
+      return;
+    }
+    resetIdle();
+  }, true);
+  document.addEventListener('keyup', function (ev) { if (heldArrow === ev.keyCode) heldArrow = null; });
+  document.addEventListener('pointermove', resetIdle);
+  document.addEventListener('pointerdown', resetIdle);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) leaveGallery();
+    resetIdle();
+  });
+  window.addEventListener('blur', function () { clearTimeout(idleTimer); });
+  window.addEventListener('focus', resetIdle);
+  resetIdle();
+
+  function moveAcross(row, focused, key) {
+    var index = row.indexOf(focused);
+    row[(index + row.length + (key === 37 ? -1 : 1)) % row.length].focus();
+  }
+
+  // ---- keys --------------------------------------------------------------
+  // 37 ← 39 → 13 OK 10009 Back
+  document.addEventListener('keydown', function (ev) {
+    var k = ev.keyCode;
+    if (settings.open) {
+      if (k === 10009 || k === 27) settings.close();
+      else if (k === 38 || k === 40) {
+        var rows = Array.from(list.querySelectorAll('button'));
+        if (rows.length) {
+          var currentRow = rows.indexOf(document.activeElement);
+          if (currentRow < 0) rows[k === 38 ? rows.length - 1 : 0].focus();
+          else (rows[currentRow + (k === 38 ? -1 : 1)] || refresh).focus();
+        }
+      }
+      else if (k === 37) refresh.focus();
+      else if (k === 39) closeSettings.focus();
+      else if (k === 13) document.activeElement.click();
+      else return;
+      ev.preventDefault();
+      return;
+    }
+    var focused = document.activeElement;
+    if (focused.classList.contains('tile-close')) {
+      if (k === 13 && !ev.repeat) focused.click();
+      else if ([38, 10009, 27].includes(k)) els[idx].focus();
+      else if (k === 37 || k === 39) moveAcross(els, els[idx], k);
+      ev.preventDefault();
+      return;
+    }
+    if (k === 37 || k === 39) {
+      moveAcross(activeShortcut < 0 ? els : buttons, focused, k);
+    } else if (k === 38 && activeShortcut < 0) buttons[0].focus();
+    else if (k === 40 && activeShortcut < 0) {
+      if (!ev.repeat) {
+        if (TILES[idx].kind === 'hdmi') {
+          hdmiSource().then(selectHDMI).catch(function (e) { toast('Could not wake PS5: ' + (e.message || e)); });
+        } else {
+          var app = MANAGEABLE_APPS.find(function (entry) { return entry.target === TILES[idx].target; });
+          if (app && focused.parentElement.classList.contains('running') && !closing.has(app.id)) offerClose(focused, app);
+        }
+      }
+    } else if (k === 40 || k === 10009) els[idx].focus();
+    else if (k === 13 && !ev.repeat) focused.click();
+    else return;
+    ev.preventDefault();
+  });
+
+  // ---- clock -------------------------------------------------------------
+  var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function tick() {
+    var d = new Date(), h = d.getHours();
+    document.getElementById('time').textContent = two(h) + ':' + two(d.getMinutes());
+    document.getElementById('date').textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+  }
+  tick();
+  setInterval(tick, 1000);
+  document.addEventListener('visibilitychange', tick);
+  window.addEventListener('focus', tick);
+
+  document.addEventListener('visibilitychange', refreshDots);
+  refreshDots();
+  els[idx].focus();
+})();
+</script>
+</body>
+</html>

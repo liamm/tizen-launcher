@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dock Key</title>
+<style>html,body{background:#0b0d14;margin:0;height:100%}</style>
+</head>
+<body>
+<script>
+// Home-button trampoline.
+// The TV relaunches its home app with __NO_RAISE_WINDOW, so a paused launcher would stay hidden
+// if home_appid pointed at it directly. This app is the home app instead: it launches the real
+// launcher (a normal foreground launch, so it is raised) and exits immediately.
+(function () {
+  var LAUNCHER = 'DockHome01.Launcher';
+  function bye() { try { tizen.application.getCurrentApplication().exit(); } catch (e) {} }
+  try {
+    tizen.application.launch(LAUNCHER, bye, bye);
+  } catch (e) { bye(); }
+  setTimeout(bye, 1500); // belt and braces
+})();
+</script>
+</body>
+</html>

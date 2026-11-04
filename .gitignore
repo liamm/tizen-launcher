@@ -1,0 +1,7 @@
+.DS_Store
+Debug/
+Release/
+backup/
+*.wgt
+*.p12
+__pycache__/
