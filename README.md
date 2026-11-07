@@ -214,6 +214,32 @@ describes stopping processes again after power-on.
 
 ## Home on the 49-inch Q80
 
+The latest Dock and Dock Key were installed on the Q80 on 7 November 2026.
+Its Tizen 5.5 build (`T-NKMDEUC-REL-202607031800`) supports the same two SmartHub
+aliases. Unlike the 55-inch firmware, it lacks the AUL alias setter: the Q80 path
+updates only the two controlled rows in the user appsvc database, then calls
+`aul_test reload`. A temporary alias probe was removed after testing. Native
+launches verified the normal SmartHub ID opens Dock and `DockAlias1.SmartHub`
+opens Samsung's original process. The updated toolbar uses that alias on either
+TV, falling back to the original ID when the alias is unavailable.
+
+Manage only the Q80 mappings with:
+
+```sh
+python3 scripts/smarthub-alias.py status --tv q80
+python3 scripts/smarthub-alias.py restore --tv q80
+python3 scripts/smarthub-alias.py apply --tv q80
+```
+
+The baseline and existing service scripts are saved under
+`backup/QE49Q80TATXXU/`. The user verified that original SmartHub stays visible and both Home and
+Back → Exit from iPlayer return to Dock. Reboot persistence for this rollout
+is still unverified. The Q80's existing Home listener, startup/wake
+service and app-exit helper remain active; iPlayer keeps its existing Q80 launch
+path. This rollout does not yet establish helper-free operation on this model.
+The 55-inch TV was not changed during this deployment.
+
+
 On the QE49Q80TATXXU at `10.0.100.222`, a short press of Home on the paired Smart Control opens Dock. Samsung can briefly show its bottom menu first. A listener running on the TV watches for release of the Home key, ignores long presses and asks the TV to bring Dock forward. The original Smart Hub assignment stays in place. We verified the physical button from Heart Radio.
 
 Dock starts automatically on a cold boot of this Q80. The TV’s own user service manager launches Dock once after the TV services are ready and starts the Home listener. A TV-side watcher also opens Dock when the panel returns from ordinary standby. We verified both a cold restart and a short Power off/on from Heart Radio, as well as a physical Home press. The Mac can be off.

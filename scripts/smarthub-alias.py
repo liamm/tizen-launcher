@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manage the reversible SmartHub-ID redirect on the tested 55-inch TV only."""
+"""Manage the reversible SmartHub-ID redirect on the tested Samsung TVs."""
 import argparse
 import json
 from pathlib import Path
@@ -12,6 +12,7 @@ BACKUP = Path(__file__).resolve().parents[1] / 'backup/QE55QEF1AUXXU/smarthub-al
 ORIGINAL = 'com.samsung.tv.csfs'
 KEY = 'DockHomeKy.Go'
 ESCAPE = 'DockAlias1.SmartHub'
+Q80 = False
 
 
 def read_aliases():
@@ -26,6 +27,18 @@ def read_aliases():
 
 
 def change(action, alias, target=None):
+    if Q80:
+        if action == 'set':
+            sql = f"insert or replace into alias_info values('{alias}','{target}','true');"
+        else:
+            sql = f"delete from alias_info where alias_appid='{alias}';"
+        result = run_tv(f'sqlite3 {DB} "{sql}"')
+        if result.strip():
+            raise RuntimeError(result)
+        result = run_tv('aul_test reload')
+        if 'ret = 0' not in result:
+            raise RuntimeError(result)
+        return
     command = f'aul_test {action}_alias_appid {alias}'
     if target:
         command += ' ' + target
@@ -35,9 +48,17 @@ def change(action, alias, target=None):
 
 
 def main():
+    global run_tv, BUILD, BACKUP, Q80
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['status', 'apply', 'restore'])
-    action = parser.parse_args().action
+    parser.add_argument('--tv', choices=['55', 'q80'], default='55')
+    args = parser.parse_args()
+    action = args.action
+    Q80 = args.tv == 'q80'
+    if Q80:
+        run_tv = lambda command: home['run_tv'](command, tv='10.0.100.222')
+        BUILD = 'T-NKMDEUC-REL-202607031800'
+        BACKUP = BACKUP.parents[1] / 'QE49Q80TATXXU/smarthub-alias-before.json'
     release = run_tv('cat /etc/tizen-release')
     if f'BUILD_ID={BUILD}' not in release.splitlines():
         raise SystemExit('Unexpected firmware; no aliases changed.')

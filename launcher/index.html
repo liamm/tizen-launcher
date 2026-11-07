@@ -540,9 +540,9 @@
         function (e) { toast('Could not open ' + t.label + ': ' + (e && e.message || e)); });
     }
     try {
-      // The 55-inch TV can redirect SmartHub's usual ID to Dock. Its separate
+      // Configured TVs redirect SmartHub's usual ID to Dock. Their separate
       // alias resolves one hop to the original app; unconfigured TVs fall back.
-      if (!isQ80 && t.target === 'com.samsung.tv.csfs') {
+      if (t.target === 'com.samsung.tv.csfs') {
         tizen.application.launch('DockAlias1.SmartHub', function () {}, launchOriginal);
       } else launchOriginal();
     } catch (e) { toast('Could not open ' + t.label + ': ' + e); }
