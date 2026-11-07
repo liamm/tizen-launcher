@@ -513,15 +513,38 @@
       }
       if (t.key === 'iplayer') return;
     }
+    if (t.key === 'iplayer') {
+      // Match Samsung's HbbTV launcher: hbbtv carries the URL, deeplink is a flag.
+      // The ordinary iPlayer app ID does not reliably raise its HbbTV host.
+      try {
+        var data = [
+          new tizen.ApplicationControlData('hbbtv', ['https://www.live.bbctvapps.co.uk/tap/iplayer_@FHD']),
+          new tizen.ApplicationControlData('deeplink', ['true']),
+          new tizen.ApplicationControlData('tizenid', [t.target])
+        ];
+        var control = new tizen.ApplicationControl(
+          'http://tizen.org/appcontrol/operation/default', null, null, null, data);
+        tizen.application.launchAppControl(control, 'org.tizen.hbbtv',
+          function () {},
+          function (e) { toast('Could not open iPlayer: ' + (e.message || e)); });
+      } catch (e) { toast('Could not open iPlayer: ' + (e.message || e)); }
+      return;
+    }
     if (t.kind === 'hdmi') {
       showHDMI(t);
       return;
     }
 
-    try {
-      tizen.application.launch(t.target,
-        function () {},
+    function launchOriginal() {
+      tizen.application.launch(t.target, function () {},
         function (e) { toast('Could not open ' + t.label + ': ' + (e && e.message || e)); });
+    }
+    try {
+      // The 55-inch TV can redirect SmartHub's usual ID to Dock. Its separate
+      // alias resolves one hop to the original app; unconfigured TVs fall back.
+      if (!isQ80 && t.target === 'com.samsung.tv.csfs') {
+        tizen.application.launch('DockAlias1.SmartHub', function () {}, launchOriginal);
+      } else launchOriginal();
     } catch (e) { toast('Could not open ' + t.label + ': ' + e); }
   }
 

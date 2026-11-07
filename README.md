@@ -93,6 +93,74 @@ Each entry has a `kind`:
 - `app`: `target` is a Tizen app id, opened with `tizen.application.launch`.
 - `hdmi`: `target` is the HDMI input Dock selects and displays full-screen.
 
+On the 55-inch TV, BBC iPlayer opens directly through `tizen.application.launchAppControl`
+to `org.tizen.hbbtv`, with `hbbtv` set to the installed BBC app's URL
+(`https://www.live.bbctvapps.co.uk/tap/iplayer_@FHD`), `deeplink` set to `true`,
+and `tizenid` set to `DqEoaplKlw.bbchybrid` so the host registers iPlayer's identity.
+The URL and flag match Samsung's own HbbTV launcher. No separate
+55-inch service, request-file polling, or background helper is needed. The
+ordinary iPlayer app ID followed by hiding Dock was tested and opened SmartHub.
+The earlier 55-inch helper and its startup service have been removed. The Q80
+keeps its existing, separate launch path. The user confirmed the direct request
+opens usable iPlayer. HbbTV explicitly launches Samsung SmartHub on its own path.
+The standard Home assignments still point at Dock's key app.
+
+Earlier native Home routing and focus-recovery experiments have been removed
+from the 55-inch TV. `DockRoute1` is uninstalled, with no matching key/task rule
+remaining in the app-context database. Installing a rule-free update alone did
+not remove the old rule: cleanup required reinstalling the original rule-bearing
+package and uninstalling it with `pkgcmd -u -n DockRoute1 --global`.
+
+Dock no longer contains the four-second foreground recovery. Dock Key uses an
+ordinary `tizen.application.launch` and exits; it sends no `dock_home` marker.
+The background helper remains removed. These changes are installed on the
+55-inch TV only. The Q80 has not been touched.
+
+Reinstalling the key app resets the TV's Home/startup assignments. After the
+latest install, both vconf assignments and the native main handler were restored
+to `DockHomeKy.Go`, matching their values at the start of this investigation.
+The pre-change context database is backed up under
+`backup/QE55QEF1AUXXU/app-context-before-hbbtv-route.db`.
+
+A subsequent SmartHub-ID alias experiment is active on the 55-inch TV. The AUL
+alias API resolved both a fresh name and an existing app ID to Dock. A two-alias
+chain followed only one hop, allowing the original app to remain accessible:
+
+- `com.samsung.tv.csfs` → `DockHomeKy.Go`
+- `DockAlias1.SmartHub` → original `com.samsung.tv.csfs`
+
+No Samsung app files were moved, replaced, or re-signed. The mappings are in
+`/opt/dbspace/user/5001/.appsvc.db`, not the global appsvc database. Repeated
+native launches of the usual SmartHub ID opened Dock; the alternate name opened
+the original SmartHub PID. The user verified that physical Back → Exit from
+iPlayer returns to Dock without showing SmartHub. The updated toolbar widget is
+installed and uses the alternate name, falling back to the usual SmartHub ID on
+unconfigured TVs. The user confirmed that the updated Home icon opens the
+original SmartHub and reported everything working. The initial cold-boot persistence check passed.
+
+The aliases survived a user-confirmed full restart and Dock opened automatically.
+The first post-reboot check exposed SmartHub returning to Dock after a delay.
+Cleanup removed the native override and focus recovery as described above; the
+alias was temporarily disabled while investigating repeated Dock reloads, then
+re-enabled after simplifying Dock Key. A native status check confirmed original
+SmartHub retained focus after 15 seconds. The user subsequently reported the physical checks were mainly working, with
+one remaining issue: pressing Home from iPlayer shows Dock, then visibly reloads
+it about one second later. This is not a continuous reload loop. Duplicate launch
+requests are a possible cause, not yet confirmed. No further TV changes were
+made after this report. A further cold restart after cleanup is also untested.
+Rollback source and signed packages are saved under
+`backup/QE55QEF1AUXXU/before-alias-cleanup/`.
+
+Use `python3 scripts/smarthub-alias.py status` to inspect the two mappings, or
+`python3 scripts/smarthub-alias.py restore` to remove only these exact mappings.
+Restore removes the normal-ID redirect first. This does not alter Home's existing
+key-app assignment or native Home handler. The global appsvc DB was backed
+up before testing; the relevant user DB was captured afterwards, with a separate
+locally reconstructed baseline removing only these two added aliases. Neither
+snapshot should be copied wholesale over the live database. The restore/apply
+cycle was subsequently verified, recording an actual clean alias baseline in
+`backup/QE55QEF1AUXXU/smarthub-alias-before.json` before reapplying the redirect.
+
 The app ids on this TV, taken from `tizen.application.getAppsInfo()`:
 
 | Tile | App id |
@@ -114,6 +182,11 @@ The TV runs Chromium 120, so modern CSS works. Keep the page at 1920x1080 and le
 `viewport` meta tag alone.
 
 ## Remove
+
+The legacy script below is not a complete rollback for the current 55-inch setup.
+Restore the SmartHub aliases, Home/native handler and startup assignment before
+uninstalling Dock Key; the general restore script still needs updating to handle
+all of these steps.
 
 ```sh
 scripts/restore.sh 10.0.100.105
