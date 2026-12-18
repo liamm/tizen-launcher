@@ -27,6 +27,18 @@ What was verified on the TV, over the Chrome remote debugger:
 
 The screenshots in `screenshots/` were captured from the TV.
 
+Navigation updates the selected tile immediately. The background hue waits for a
+200 ms pause in navigation, and the selected index is saved after 400 ms (or when
+Dock is hidden). The accent variable is scoped to the backdrop instead of the
+entire page, reducing work during rapid remote-button presses.
+On the Q80, `simpleNavigation` keeps the background fixed and replaces tile
+zoom/shadows with dimmed neighbouring tiles, a 6 px lift on the selected tile,
+and a short rounded bar in its app colour. These focus changes have no animation.
+The running-app dot remains below the selection pill. On 18 December 2026, the
+user confirmed the final dimming/pill/lift design looked better and remained fast
+on the Q80. Delaying the background alone had not noticeably helped. The updated
+build has not been deployed to the 55-inch TV.
+
 Running app tiles have a small dot underneath. Down on a running app reveals Close. Up or Back cancels. Dock reads the TV’s running status on launch, on return to Dock, and when refreshing the Settings list.
 
 ## Art Mode

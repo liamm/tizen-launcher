@@ -27,7 +27,7 @@
   }
 
   #backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; opacity: .36;
-    background: radial-gradient(ellipse at 12% 12%, var(--accent), var(--bg0) 75%); }
+    background: radial-gradient(ellipse at 12% 12%, var(--backdrop-accent, #3869ff), var(--bg0) 75%); }
   header {
     position: absolute; left: 96px; right: 96px; top: 72px;
     display: flex; justify-content: space-between; align-items: flex-start;
@@ -83,6 +83,15 @@
     z-index: 2;
   }
   button.tile { border: 0; font: inherit; color: inherit; }
+  /* Lightweight Q80 focus: no zoom, blurred shadows or changing backdrop. */
+  body.simple-navigation .tile { transform: none; transition: none; box-shadow: none; opacity: .62; }
+  body.simple-navigation .tile:focus { outline: none; opacity: 1; transform: translateY(-6px); }
+  .tile-selection { display: none; }
+  body.simple-navigation .tile:focus + .tile-selection {
+    display: block; position: absolute; top: calc(100% + 8px); left: 50%;
+    width: 64px; height: 6px; margin-left: -32px; border-radius: 3px;
+    pointer-events: none;
+  }
   .tile::after { /* glossy top highlight */
     content: ""; position: absolute; inset: 0;
     background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,0) 45%);
@@ -195,6 +204,8 @@
   try {
     isQ80 = tizen.systeminfo.getCapability('http://tizen.org/system/model_name') === 'QE49Q80TATXXU';
   } catch (e) {}
+  var simpleNavigation = isQ80;
+  if (simpleNavigation) document.body.classList.add('simple-navigation');
   var TILES = [
     { key: 'telly', accent: '#3869ff',   label: 'telly',       kind: 'app',  target: 'XtrmIPTV01.XtreamIPTV',
       html: '<span class="telly-mark" aria-hidden="true"></span><div class="telly-word">telly</div>', cls: 't-telly' },
@@ -237,11 +248,40 @@
   var buttons = Array.from(document.querySelectorAll('.shortcut'));
   var activeShortcut = -1;
   var toolbarReturn = buttons[1];
+  var backdrop = document.getElementById('backdrop');
+  var accentTimer, selectionTimer, pendingAccent, paintedAccent;
+  var savedIndex = idx;
+
+  function paintAccent() {
+    if (simpleNavigation) return;
+    if (pendingAccent === paintedAccent) return;
+    backdrop.style.setProperty('--backdrop-accent', pendingAccent);
+    paintedAccent = pendingAccent;
+  }
+  function saveSelection() {
+    clearTimeout(selectionTimer);
+    if (savedIndex === idx) return;
+    try { localStorage.setItem('dock_idx', String(idx)); savedIndex = idx; } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      clearTimeout(accentTimer);
+      saveSelection();
+    } else paintAccent();
+  });
+  window.addEventListener('pagehide', saveSelection);
 
   function updateFocus(item, shortcutIndex) {
     activeShortcut = shortcutIndex;
     if (shortcutIndex !== 0) buttons[0].hidden = true;
-    document.body.style.setProperty('--accent', item.accent);
+    pendingAccent = item.accent;
+    clearTimeout(accentTimer);
+    // Keep full-screen painting out of rapid key-repeat navigation.
+    if (!simpleNavigation) {
+      if (!paintedAccent) paintAccent();
+      else accentTimer = setTimeout(paintAccent, 200);
+    }
+    if (shortcutIndex >= 0) buttons[shortcutIndex].style.setProperty('--accent', item.accent);
   }
 
   TILES.forEach(function (t, i) {
@@ -252,13 +292,19 @@
     d.onfocus = function () {
       idx = i;
       updateFocus(t, -1);
-      try { localStorage.setItem('dock_idx', String(idx)); } catch (e) {}
+      clearTimeout(selectionTimer);
+      selectionTimer = setTimeout(saveSelection, 400);
     };
     d.onmouseenter = function () { d.focus(); };
     d.onclick = function () { d.focus(); open(t); };
     var slot = document.createElement('div');
     slot.className = 'tile-slot';
     slot.appendChild(d);
+    var selection = document.createElement('span');
+    selection.className = 'tile-selection';
+    selection.style.backgroundColor = t.accent;
+    selection.setAttribute('aria-hidden', 'true');
+    slot.appendChild(selection);
     dock.appendChild(slot);
     els.push(d);
   });
