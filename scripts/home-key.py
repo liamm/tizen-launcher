@@ -8,7 +8,7 @@ import re
 import socket
 import subprocess
 
-TV = "10.0.100.105"
+TV = "10.0.100.106"
 BUILD = "T-RSLFDEUC-0090-REL-202608061939"
 KEY = "db/appfw/home_appid"
 DOCK = "DockHomeKy.Go"

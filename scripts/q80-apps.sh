@@ -6,9 +6,11 @@ request=/opt/usr/home/owner/apps_rw/DockHome01/data/q80-app-request
 service=org.tizen.tv.litewebappservice.server
 was=(busctl call "$service" /org/tizen/tv/litewebappservice/server "$service.interface")
 focused() { aul_test get_status_for_uid "$1" 5001 | grep -q STATUS_FOCUS; }
+source /opt/usr/home/owner/.config/systemd/user/dock-q80-youtube.sh
 seen=
 target=
 while :; do
+  youtube_check
   if [ -r "$request" ] && read -r stamp app store < "$request" &&
      [[ "$stamp" =~ ^[0-9]{13}$ && "$stamp" != "$seen" && "$app" =~ ^[A-Za-z0-9.-]+$ && "$store" =~ ^[A-Za-z0-9.-]+$ ]]; then
     seen=$stamp

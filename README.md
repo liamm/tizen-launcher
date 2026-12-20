@@ -3,13 +3,17 @@
 Dock is a Tizen web app that shows one row of large tiles: telly, BBC iPlayer, Netflix,
 YouTube, Prime Video, Disney+, the model-specific console input, and Samsung TV Plus. Samsung's Apps screen is in the top toolbar. Left and
 Right pick a tile, OK opens it. The app is installed and working on the 55" QE55QEF1AUXXU at
-10.0.100.105.
+10.0.100.106.
 
 This README covers how to install, remove and extend Dock, and what was learned about the TV
 while building it. It is written for whoever maintains this folder next, including a future
 session of the assistant that built it.
 
 ## Status
+
+The 55-inch TV moved to `10.0.100.106` on 20 December 2026. Historical examples
+below may still show its previous `.105` address. Its offered Tizen 9 → 10
+firmware upgrade has not been installed or compatibility-tested in this session.
 
 Dock works as an app. The Home setting now points at Dock’s key app. On this TV the developer
 connection **can** run commands as the SDK user through the package installer. We verified it
@@ -27,19 +31,48 @@ What was verified on the TV, over the Chrome remote debugger:
 
 The screenshots in `screenshots/` were captured from the TV.
 
-Navigation updates the selected tile immediately. The background hue waits for a
-200 ms pause in navigation, and the selected index is saved after 400 ms (or when
-Dock is hidden). The accent variable is scoped to the backdrop instead of the
-entire page, reducing work during rapid remote-button presses.
-On the Q80, `simpleNavigation` keeps the background fixed and replaces tile
+Navigation updates the selected tile immediately. The selected index is saved
+after 400 ms of inactivity (or when Dock is hidden). The unused dynamic-background
+mode retains a 200 ms delay, but the shared styling below keeps the backdrop fixed.
+On all TVs, `simpleNavigation` keeps the background fixed and replaces tile
 zoom/shadows with dimmed neighbouring tiles, a 6 px lift on the selected tile,
 and a short rounded bar in its app colour. These focus changes have no animation.
 The running-app dot remains below the selection pill. On 18 December 2026, the
 user confirmed the final dimming/pill/lift design looked better and remained fast
-on the Q80. Delaying the background alone had not noticeably helped. The updated
-build has not been deployed to the 55-inch TV.
+on the Q80. Delaying the background alone had not noticeably helped. The latest launcher was also installed on the 55-inch TV on 20 December 2026;
+the shared styling was subsequently enabled for the 55-inch as well. Console
+inputs and other device-specific behaviour remain model-specific. The session updated telly to the
+local `bc8743c` source build. Both package updates completed; Dock foreground
+status was verified, but telly playback was not visually verified.
 
 Running app tiles have a small dot underneath. Down on a running app reveals Close. Up or Back cancels. Dock reads the TV’s running status on launch, on return to Dock, and when refreshing the Settings list.
+
+## YouTube hours on the Q80
+
+YouTube is blocked from 19:00 (inclusive) until 08:30 (exclusive), using the TV's
+local clock. Dock displays “YouTube is unavailable between 7pm and 8:30am.”
+The existing Q80 app watcher also checks YouTube during these hours, closes it
+if running without an override, and returns to Dock with the same message if
+it was in the foreground. This covers playback crossing 19:00 and launches
+outside Dock. The watcher checks once per loop; native calls can add a few seconds.
+
+For the parent-only override, focus YouTube and press/release Down three times,
+with no more than 1.5 seconds between presses. There is no on-screen hint or
+unlock confirmation. Then press Enter. The override is for one viewing session:
+returning to Dock, leaving YouTube after it appeared, or restarting the TV revokes
+it. Down on the YouTube tile is reserved for this sequence; Settings can still
+close the app. Other apps retain their existing Down-to-close behavior.
+
+`launcher/youtube-policy.js` handles the Dock gate. `scripts/q80-youtube.sh` is
+loaded by the existing Q80 app watcher, with a short-lived launch permit written
+by Dock. Update the service files with `python3 scripts/q80-home.py enable-boot`
+and fully restart the Q80 for the running watcher to pick up the change.
+The 55-inch TV is not restricted by this implementation. This relies on the
+TV's clock and service and is not a tamper-proof parental-control mechanism.
+
+Checks: `node scripts/test-youtube-policy.cjs` and
+`bash scripts/test-youtube-guard.sh`. Physical enforcement and override verification
+are pending after deployment/restart.
 
 ## Art Mode
 

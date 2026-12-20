@@ -83,7 +83,7 @@
     z-index: 2;
   }
   button.tile { border: 0; font: inherit; color: inherit; }
-  /* Lightweight Q80 focus: no zoom, blurred shadows or changing backdrop. */
+  /* Shared lightweight focus: no zoom, blurred shadows or changing backdrop. */
   body.simple-navigation .tile { transform: none; transition: none; box-shadow: none; opacity: .62; }
   body.simple-navigation .tile:focus { outline: none; opacity: 1; transform: translateY(-6px); }
   .tile-selection { display: none; }
@@ -193,6 +193,7 @@
   <div id="toast"></div>
 
 <script src="settings-apps.js"></script>
+<script src="youtube-policy.js"></script>
 <script>
 (function () {
   'use strict';
@@ -204,7 +205,8 @@
   try {
     isQ80 = tizen.systeminfo.getCapability('http://tizen.org/system/model_name') === 'QE49Q80TATXXU';
   } catch (e) {}
-  var simpleNavigation = isQ80;
+  var simpleNavigation = true;
+  var youtubePolicy = DockYouTubePolicy.create();
   if (simpleNavigation) document.body.classList.add('simple-navigation');
   var TILES = [
     { key: 'telly', accent: '#3869ff',   label: 'telly',       kind: 'app',  target: 'XtrmIPTV01.XtreamIPTV',
@@ -272,6 +274,7 @@
   window.addEventListener('pagehide', saveSelection);
 
   function updateFocus(item, shortcutIndex) {
+    youtubePolicy.resetSequence();
     activeShortcut = shortcutIndex;
     if (shortcutIndex !== 0) buttons[0].hidden = true;
     pendingAccent = item.accent;
@@ -526,6 +529,52 @@
     resetIdle();
   }
 
+  function youtubeFile(name, value) {
+    return new Promise(function (resolve, reject) {
+      tizen.filesystem.resolve('wgt-private', function (dir) {
+        try {
+          var file;
+          try { file = dir.resolve(name); }
+          catch (e) {
+            if (e.name !== 'NotFoundError') throw e;
+            if (value === undefined) { resolve(''); return; }
+            file = dir.createFile(name);
+          }
+          file.openStream(value === undefined ? 'r' : 'w', function (stream) {
+            try {
+              var result = '';
+              if (value === undefined) result = stream.bytesAvailable ? stream.read(stream.bytesAvailable) : '';
+              else stream.write(value + '\n');
+              stream.close(); resolve(result);
+            } catch (e) { reject(e); }
+          }, reject);
+        } catch (e) { reject(e); }
+      }, reject, 'rw');
+    });
+  }
+  var youtubeDeparted = false, youtubeNoticeSeen = '';
+  function youtubeReturned() {
+    if (!isQ80 || document.hidden) return;
+    if (youtubeDeparted) {
+      youtubeDeparted = false;
+      youtubePolicy.cancel();
+      youtubeFile('q80-youtube-permit', '0').catch(function () {});
+    }
+    youtubeFile('q80-youtube-blocked').then(function (stamp) {
+      stamp = stamp.trim();
+      if (stamp && stamp !== youtubeNoticeSeen && Math.abs(Date.now() / 1000 - Number(stamp)) < 30) {
+        youtubeNoticeSeen = stamp;
+        toast('YouTube is unavailable between 7pm and 8:30am.');
+      }
+    }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { youtubeDeparted = true; youtubePolicy.resetSequence(); youtubePolicy.release(); }
+    else youtubeReturned();
+  });
+  window.addEventListener('focus', youtubeReturned);
+  if (isQ80) youtubeReturned();
+
   function recordQ80Launch(tile) {
     var app = tile.kind === 'app' && MANAGEABLE_APPS.find(function (a) { return a.target === tile.target; });
     var request = Date.now() + ' ' + (app ? app.target + ' ' + app.id : 'clear clear') + '\n';
@@ -549,10 +598,19 @@
 
   async function open(t) {
     if (busy || hdmiSession) return;
+    if (isQ80 && t.key === 'youtube' && youtubePolicy.blocked(new Date())) {
+      toast('YouTube is unavailable between 7pm and 8:30am.');
+      return;
+    }
     busy = true;
     setTimeout(function () { busy = false; }, 1500);
 
     if (isQ80) {
+      if (t.key === 'youtube') {
+        var permitted = youtubePolicy.launch();
+        try { await youtubeFile('q80-youtube-permit', permitted ? String(Date.now()) : '0'); }
+        catch (e) { youtubePolicy.cancel(); toast('Could not open YouTube. Please try again.'); return; }
+      }
       try { await recordQ80Launch(t); }
       catch (e) {
         if (t.key === 'iplayer') { toast('Could not start iPlayer: ' + e.message); return; }
@@ -701,9 +759,13 @@
   }
 
   // ---- keys --------------------------------------------------------------
+  document.addEventListener('keyup', function (ev) {
+    if (ev.keyCode === 40) youtubePolicy.release();
+  });
   // 37 ← 39 → 13 OK 10009 Back
   document.addEventListener('keydown', function (ev) {
     var k = ev.keyCode;
+    if (k !== 40) youtubePolicy.resetSequence();
     if (settings.open) {
       if (k === 10009 || k === 27) settings.close();
       else if (k === 38 || k === 40) {
@@ -722,6 +784,11 @@
       return;
     }
     var focused = document.activeElement;
+    if (isQ80 && k === 40 && activeShortcut < 0 && TILES[idx].key === 'youtube' && focused === els[idx]) {
+      youtubePolicy.down(Date.now(), ev.repeat);
+      ev.preventDefault();
+      return;
+    }
     if (focused.classList.contains('tile-close')) {
       if (k === 13 && !ev.repeat) focused.click();
       else if ([38, 10009, 27].includes(k)) els[idx].focus();

@@ -35,7 +35,7 @@ def checked(command):
 link = f'{UNIT_DIR}/delayed.target.wants/{UNIT}'
 if action == 'enable-boot':
     checked(f'umask 022; mkdir -p {UNIT_DIR}/delayed.target.wants')
-    for local, name in [('q80-apps.sh', 'dock-q80-apps.sh'), ('q80-wake.sh', 'dock-q80-wake.sh'), ('q80-home-listener.sh', 'dock-q80-listener.sh'), ('q80-home.service', UNIT)]:
+    for local, name in [('q80-youtube.sh', 'dock-q80-youtube.sh'), ('q80-apps.sh', 'dock-q80-apps.sh'), ('q80-wake.sh', 'dock-q80-wake.sh'), ('q80-home-listener.sh', 'dock-q80-listener.sh'), ('q80-home.service', UNIT)]:
         staged = '/home/owner/share/tmp/sdk_tools/' + name
         subprocess.run([sdb, '-s', target, 'push', str(Path(__file__).with_name(local)), staged], check=True)
         # Update only our names, atomically, and preserve the old file if copying fails.
